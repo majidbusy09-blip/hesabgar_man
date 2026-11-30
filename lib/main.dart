@@ -52,6 +52,7 @@ class HesabgarManApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => FeedbackProvider()),
         ChangeNotifierProvider(create: (_) => CalcUiProvider()),
+        ChangeNotifierProvider(create: (_) => CurrencyProvider()),
       ],
       child: Consumer<ThemeProvider>(
         builder: (context, themeProvider, _) {

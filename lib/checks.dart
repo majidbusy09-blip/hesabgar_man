@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:image_picker/image_picker.dart';
@@ -580,7 +581,7 @@ class CheckStore {
       final start = DateTime(c.dueDate.year, c.dueDate.month, c.dueDate.day, 9);
       final title = 'چک ${c.kind.label}: ${c.personName}';
       final note =
-          '${NumFmt.format(c.amount.round())} تومان · ${c.statusLabel}'
+          '${CurrencyProvider.bound?.formatMoney(c.amount) ?? (NumFmt.format(c.amount.round()) + ' تومان')} · ${c.statusLabel}'
           '${c.bankName != null ? ' · ${c.bankName}' : ''}';
       await cal.upsertEvent(CalEvent(
         id: eid,
@@ -623,7 +624,7 @@ class CheckStore {
     final hour = c.reminderHour.clamp(0, 23);
     final due = DateTime(c.dueDate.year, c.dueDate.month, c.dueDate.day, hour);
     final dueLabel = jalaliLabel(c.dueDate);
-    final amountLabel = NumFmt.format(c.amount.round());
+    final amountLabel = CurrencyProvider.bound?.formatAmount(c.amount) ?? NumFmt.format(c.amount.round());
     for (final daysBefore in c.reminderDays) {
       final when = due.subtract(Duration(days: daysBefore));
       final remain = daysBefore == 0
@@ -631,7 +632,7 @@ class CheckStore {
           : '$daysBefore روز تا سررسید';
       final body =
           'چک ${c.kind.label} · ${c.personName}\n'
-          '$amountLabel تومان · سررسید $dueLabel\n'
+          '${CurrencyProvider.bound?.formatMoney(c.amount) ?? ('$amountLabel تومان')} · سررسید $dueLabel\n'
           '$remain';
       await AppNotifications.instance.schedule(
         id: notifId(c.id, daysBefore),
@@ -865,6 +866,7 @@ class _ChecksScreenState extends State<ChecksScreen>
 
   @override
   Widget build(BuildContext context) {
+    context.watch<CurrencyProvider>();
     final scheme = Theme.of(context).colorScheme;
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
@@ -890,10 +892,10 @@ class _ChecksScreenState extends State<ChecksScreen>
           child: Row(
             children: [
               _stat(scheme, 'دریافتی', '${rec.length}',
-                  NumFmt.format(_store.sumOf(rec).round()), Colors.green),
+                  (CurrencyProvider.bound?.formatAmount(_store.sumOf(rec)) ?? NumFmt.format((_store.sumOf(rec)).round())), Colors.green),
               const SizedBox(width: 8),
               _stat(scheme, 'پرداختی', '${pay.length}',
-                  NumFmt.format(_store.sumOf(pay).round()),
+                  (CurrencyProvider.bound?.formatAmount(_store.sumOf(pay)) ?? NumFmt.format((_store.sumOf(pay)).round())),
                   Colors.red.shade700),
             ],
           ),
@@ -1074,7 +1076,7 @@ class _ChecksScreenState extends State<ChecksScreen>
                           style: const TextStyle(
                               fontFamily: 'Vazirmatn', fontSize: 12)),
                       const Spacer(),
-                      Text('${NumFmt.format(c.amount.round())} ت',
+                      Text('${CurrencyProvider.bound?.formatAmount(c.amount) ?? NumFmt.format(c.amount.round())} ${CurrencyProvider.bound?.unitLabel ?? 'تومان'}',
                           style: const TextStyle(
                               fontFamily: 'Vazirmatn',
                               fontWeight: FontWeight.w900,
@@ -1202,9 +1204,9 @@ Future<bool> askAndLinkFinance(BuildContext context, BankCheck c) async {
       content: Text(
         isIncome
             ? 'آیا می‌خواهید مبلغ این چک به‌عنوان درآمد در حسابگر من ثبت شود؟\n\n'
-                '${NumFmt.format(c.amount.round())} تومان — ${c.personName}'
+                '${CurrencyProvider.bound?.formatMoney(c.amount) ?? (NumFmt.format(c.amount.round()) + ' تومان')} — ${c.personName}'
             : 'آیا می‌خواهید مبلغ این چک به‌عنوان هزینه در حسابگر من ثبت شود؟\n\n'
-                '${NumFmt.format(c.amount.round())} تومان — ${c.personName}',
+                '${CurrencyProvider.bound?.formatMoney(c.amount) ?? (NumFmt.format(c.amount.round()) + ' تومان')} — ${c.personName}',
         style: const TextStyle(fontFamily: 'Vazirmatn'),
       ),
       actions: [
@@ -1284,7 +1286,7 @@ class _CheckFormPageState extends State<CheckFormPage> {
     final e = widget.existing;
     if (e != null) {
       _kind = e.kind;
-      _amount.text = NumFmt.format(e.amount.round());
+      _amount.text = CurrencyProvider.bound?.formatAmount(e.amount) ?? NumFmt.format(e.amount.round());
       _person.text = e.personName;
       _number.text = e.checkNumber ?? '';
       final sid = e.sayadId ?? '';
@@ -1431,7 +1433,8 @@ class _CheckFormPageState extends State<CheckFormPage> {
 
   Future<void> _save() async {
     setState(() => _error = null);
-    final amount = NumFmt.parse(_amount.text);
+    final amount = CurrencyProvider.bound?.fromInput(NumFmt.parse(_amount.text)) ??
+        NumFmt.parse(_amount.text);
     if (amount <= 0) {
       setState(() => _error = 'مبلغ معتبر وارد کنید');
       return;
@@ -1528,7 +1531,7 @@ class _CheckFormPageState extends State<CheckFormPage> {
             inputFormatters: [MoneyInputFormatter()],
             style: const TextStyle(fontFamily: 'Vazirmatn'),
             decoration: InputDecoration(
-              labelText: 'مبلغ (تومان) *',
+              labelText: 'مبلغ (${CurrencyProvider.bound?.unitLabel ?? 'تومان'}) *',
               labelStyle: const TextStyle(fontFamily: 'Vazirmatn'),
               border:
                   OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -1832,7 +1835,7 @@ class _CheckDetailPageState extends State<CheckDetailPage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('${NumFmt.format(c.amount.round())} تومان',
+          Text('${CurrencyProvider.bound?.formatMoney(c.amount) ?? (NumFmt.format(c.amount.round()) + ' تومان')}',
               textAlign: TextAlign.center,
               style: const TextStyle(
                   fontFamily: 'Vazirmatn',

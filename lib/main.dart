@@ -13,6 +13,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppNotifications.instance.init();
   AppNotifications.instance.onNotificationTap = _handleNotifPayload;
+  // اگر اپ از اعلان سرد شروع شده
   final launch = AppNotifications.pendingPayload;
   if (launch != null) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -30,6 +31,7 @@ void _handleNotifPayload(String payload) {
       AppNotifications.pendingPayload = payload;
       return;
     }
+    // تأخیر کوتاه تا UI آماده شود
     Future.microtask(() {
       nav.push(
         MaterialPageRoute(
@@ -50,6 +52,7 @@ class HesabgarManApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => FeedbackProvider()),
         ChangeNotifierProvider(create: (_) => CalcUiProvider()),
+        ChangeNotifierProvider(create: (_) => CurrencyProvider()),
       ],
       child: Consumer<ThemeProvider>(
         builder: (context, themeProvider, _) {

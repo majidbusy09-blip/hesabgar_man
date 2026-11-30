@@ -3175,7 +3175,7 @@ class _LoanTabState extends State<_LoanTab> {
         title: 'قسط: ${loan.title}',
         note:
             'قسط ${i + 1} از ${loan.months}\n'
-            'مبلغ: ${NumFmt.format(loan.monthlyPayment.round())} تومان\n'
+            'مبلغ: ${_money(loan.monthlyPayment)}\n'
             'تاریخ: ${jPay.day} ${jPay.monthName} ${jPay.year}',
         start: DateTime(payDay.year, payDay.month, payDay.day, 9, 0),
         allDay: true,
@@ -3274,7 +3274,7 @@ class _LoanTabState extends State<_LoanTab> {
               id: AppNotifications.loanNotifId(loan.id, i, daysBefore: d),
               title: 'قسط: ${loan.title}',
               body:
-                  '$remain · ${NumFmt.format(loan.monthlyPayment.round())} تومان',
+                  '$remain · ${_money(loan.monthlyPayment)}',
               when: when,
               payload: 'loan:${loan.id}:$i',
             );
@@ -3293,7 +3293,7 @@ class _LoanTabState extends State<_LoanTab> {
           id: AppNotifications.loanNotifId(loan.id, 0, daysBefore: 0),
           title: 'قسط: ${loan.title}',
           body:
-              'یادآوری آزمایشی · ${NumFmt.format(loan.monthlyPayment.round())} تومان',
+              'یادآوری آزمایشی · ${_money(loan.monthlyPayment)}',
           when: testWhen,
           payload: 'loan:${loan.id}:0',
         );
@@ -3467,7 +3467,7 @@ class _LoanTabState extends State<_LoanTab> {
                 style: TextStyle(fontFamily: 'Vazirmatn')),
             content: Text(
               'آیا می‌خواهید قسط ${index + 1} '
-              '(${NumFmt.format(loan.monthlyPayment.round())} تومان) '
+              '(${_money(loan.monthlyPayment)}) '
               'در بخش هزینه‌ها هم ثبت شود؟',
               style: const TextStyle(fontFamily: 'Vazirmatn'),
             ),
@@ -3731,7 +3731,7 @@ class _LoanTabState extends State<_LoanTab> {
                         ),
                       ),
                       Text(
-                        '$dateLabel · ${NumFmt.format(current.monthlyPayment.round())} تومان',
+                        '$dateLabel · ${_money(current.monthlyPayment)}',
                         style: TextStyle(
                           fontFamily: 'Vazirmatn',
                           fontSize: 12,
@@ -3812,7 +3812,7 @@ class _LoanTabState extends State<_LoanTab> {
                   const SizedBox(height: 6),
                   Text(
                     'پرداخت‌شده ${current.paidCount} از ${current.months} · '
-                    'مانده ${NumFmt.format(current.remainingToPay.round())} تومان',
+                    'مانده ${_money(current.remainingToPay)}',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontFamily: 'Vazirmatn',
@@ -4071,8 +4071,8 @@ class _LoanTabState extends State<_LoanTab> {
                     keyboardType: TextInputType.number,
                     inputFormatters: [GroupedNumberFormatter()],
                     style: const TextStyle(fontFamily: 'Vazirmatn'),
-                    decoration: const InputDecoration(
-                      labelText: 'مبلغ کل وام (تومان)',
+                    decoration: InputDecoration(
+                      labelText: 'مبلغ کل وام (${_moneyUnit()})',
                       labelStyle: TextStyle(fontFamily: 'Vazirmatn'),
                       border: OutlineInputBorder(),
                     ),
@@ -4084,8 +4084,8 @@ class _LoanTabState extends State<_LoanTab> {
                     keyboardType: TextInputType.number,
                     inputFormatters: [GroupedNumberFormatter()],
                     style: const TextStyle(fontFamily: 'Vazirmatn'),
-                    decoration: const InputDecoration(
-                      labelText: 'قسط هر ماه (تومان)',
+                    decoration: InputDecoration(
+                      labelText: 'قسط هر ماه (${_moneyUnit()})',
                       labelStyle: TextStyle(fontFamily: 'Vazirmatn'),
                       border: OutlineInputBorder(),
                     ),
@@ -4281,8 +4281,10 @@ class _LoanTabState extends State<_LoanTab> {
     final title = titleC.text.trim().isEmpty
         ? 'قسط وام'
         : titleC.text.trim();
-    final amount = NumFmt.parse(amountC.text);
-    final pay = NumFmt.parse(payC.text);
+    final amount = CurrencyProvider.bound?.fromInput(NumFmt.parse(amountC.text)) ??
+        NumFmt.parse(amountC.text);
+    final pay = CurrencyProvider.bound?.fromInput(NumFmt.parse(payC.text)) ??
+        NumFmt.parse(payC.text);
     final monthsRaw = NumFmt.parse(monthsC.text).round();
     final dayRaw = NumFmt.parse(dayC.text).round();
     final months = (monthsRaw <= 0 ? 12 : monthsRaw).clamp(1, 600);
@@ -4358,9 +4360,11 @@ class _LoanTabState extends State<_LoanTab> {
   Future<void> _editTrackedLoan(_TrackedLoan existing) async {
     final titleC = TextEditingController(text: existing.title);
     final amountC = TextEditingController(
-        text: NumFmt.format(existing.principal.round()));
+        text: CurrencyProvider.bound?.formatAmount(existing.principal) ??
+            NumFmt.format(existing.principal.round()));
     final payC = TextEditingController(
-        text: NumFmt.format(existing.monthlyPayment.round()));
+        text: CurrencyProvider.bound?.formatAmount(existing.monthlyPayment) ??
+            NumFmt.format(existing.monthlyPayment.round()));
     final monthsC = TextEditingController(text: '${existing.months}');
     final dayC = TextEditingController(text: '${existing.paymentDay}');
     final paidAlreadyC =
@@ -4489,8 +4493,8 @@ class _LoanTabState extends State<_LoanTab> {
                     keyboardType: TextInputType.number,
                     inputFormatters: [GroupedNumberFormatter()],
                     style: const TextStyle(fontFamily: 'Vazirmatn'),
-                    decoration: const InputDecoration(
-                        labelText: 'مبلغ کل وام (تومان)',
+                    decoration: InputDecoration(
+                        labelText: 'مبلغ کل وام (${_moneyUnit()})',
                         border: OutlineInputBorder()),
                   ),
                   const SizedBox(height: 10),
@@ -4500,8 +4504,8 @@ class _LoanTabState extends State<_LoanTab> {
                     keyboardType: TextInputType.number,
                     inputFormatters: [GroupedNumberFormatter()],
                     style: const TextStyle(fontFamily: 'Vazirmatn'),
-                    decoration: const InputDecoration(
-                        labelText: 'قسط هر ماه (تومان)',
+                    decoration: InputDecoration(
+                        labelText: 'قسط هر ماه (${_moneyUnit()})',
                         border: OutlineInputBorder()),
                   ),
                   const SizedBox(height: 10),
@@ -4636,8 +4640,10 @@ class _LoanTabState extends State<_LoanTab> {
       bankC.dispose();
       return;
     }
-    final amount = NumFmt.parse(amountC.text);
-    final pay = NumFmt.parse(payC.text);
+    final amount = CurrencyProvider.bound?.fromInput(NumFmt.parse(amountC.text)) ??
+        NumFmt.parse(amountC.text);
+    final pay = CurrencyProvider.bound?.fromInput(NumFmt.parse(payC.text)) ??
+        NumFmt.parse(payC.text);
     final months = NumFmt.parse(monthsC.text).round().clamp(1, 600);
     final day = NumFmt.parse(dayC.text).round().clamp(1, 31);
     final paidN =
@@ -4755,7 +4761,7 @@ class _LoanTabState extends State<_LoanTab> {
       ),
       const SizedBox(height: 16),
       sectionTitle('اطلاعات وام'),
-      _field(_principal, 'مبلغ وام (تومان)', Icons.payments_outlined,
+      _field(_principal, 'مبلغ وام (${_moneyUnit()})', Icons.payments_outlined,
           onChanged: (_) => _invalidateResult()),
       const SizedBox(height: 12),
       _field(_rate, 'نرخ سود سالانه (%)', Icons.percent,
@@ -4817,7 +4823,8 @@ class _LoanTabState extends State<_LoanTab> {
                     color: scheme.primary,
                   ),
                 ),
-                Text('تومان',
+                Text(
+                      _moneyUnit(),
                     style: TextStyle(
                       fontFamily: 'Vazirmatn',
                       fontSize: 12,
@@ -4962,9 +4969,9 @@ class _LoanTabState extends State<_LoanTab> {
       ),
       const SizedBox(height: 16),
       sectionTitle('اعدادی که دارید'),
-      _field(_revPrincipal, 'مبلغ وام دریافتی (تومان)', Icons.payments_outlined),
+      _field(_revPrincipal, 'مبلغ وام دریافتی (${_moneyUnit()})', Icons.payments_outlined),
       const SizedBox(height: 12),
-      _field(_revPayment, 'قسط هر ماه (تومان)', Icons.price_change_outlined),
+      _field(_revPayment, 'قسط هر ماه (${_moneyUnit()})', Icons.price_change_outlined),
       const SizedBox(height: 12),
       _field(_revMonths, 'تعداد ماه‌های بازپرداخت', Icons.calendar_month_outlined,
           integer: true),
@@ -5237,7 +5244,7 @@ class _LoanTabState extends State<_LoanTab> {
                       ),
                     ),
                     Text(
-                      'تومان',
+                      _moneyUnit(),
                       style: TextStyle(
                         fontFamily: 'Vazirmatn',
                         fontSize: 12,
@@ -5354,7 +5361,7 @@ class _LoanTabState extends State<_LoanTab> {
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
-                      '• ${u.title}: ${NumFmt.format(u.monthlyPayment.round())} تومان (روز ${u.paymentDay})',
+                      '• ${u.title}: ${_money(u.monthlyPayment)} (روز ${u.paymentDay})',
                       style: const TextStyle(
                           fontFamily: 'Vazirmatn', fontSize: 13),
                     ),
@@ -5532,7 +5539,7 @@ class _LoanTabState extends State<_LoanTab> {
                                 ),
                               ),
                               Text(
-                                'تومان',
+                      _moneyUnit(),
                                 style: TextStyle(
                                   fontFamily: 'Vazirmatn',
                                   fontSize: 10,
@@ -5577,7 +5584,7 @@ class _LoanTabState extends State<_LoanTab> {
                                 ),
                               ),
                               Text(
-                                'تومان',
+                      _moneyUnit(),
                                 style: TextStyle(
                                   fontFamily: 'Vazirmatn',
                                   fontSize: 10,
@@ -5834,7 +5841,7 @@ class _LoanTabState extends State<_LoanTab> {
                         color: accent.withValues(alpha: 0.85))),
                 const SizedBox(height: 2),
                 Text(
-                  '${NumFmt.format(amount.round())} تومان',
+                  '${_money(amount)}',
                   style: TextStyle(
                     fontFamily: 'Vazirmatn',
                     fontSize: emphasize ? 18 : 14,
@@ -5917,7 +5924,7 @@ class _LoanTabState extends State<_LoanTab> {
                     color: scheme.onSurface.withValues(alpha: 0.65))),
           ),
           Text(
-            '${NumFmt.format(amount.round())} تومان',
+            '${_money(amount)}',
             style: const TextStyle(
                 fontFamily: 'Vazirmatn',
                 fontSize: 12.5,
@@ -6283,10 +6290,10 @@ class _ProfitLossTabState extends State<_ProfitLossTab> {
         ),
         const SizedBox(height: 16),
         sectionTitle('قیمت‌ها'),
-        _field(_buy, 'قیمت خرید (تومان)', Icons.shopping_cart_outlined,
+        _field(_buy, 'قیمت خرید (${_moneyUnit()})', Icons.shopping_cart_outlined,
             onChanged: _recalc),
         const SizedBox(height: 12),
-        _field(_sell, 'قیمت فروش (تومان)', Icons.point_of_sale_outlined,
+        _field(_sell, 'قیمت فروش (${_moneyUnit()})', Icons.point_of_sale_outlined,
             onChanged: _recalc),
         if (_message != null) ...[
           const SizedBox(height: 12),
@@ -6718,7 +6725,8 @@ class _VatTabState extends State<_VatTab> {
     if (!mounted) return;
     setState(() {
       _r = FinanceLogic.vat(
-        amount: NumFmt.parse(_amount.text),
+        amount: CurrencyProvider.bound?.fromInput(NumFmt.parse(_amount.text)) ??
+            NumFmt.parse(_amount.text),
         vatPercent: NumFmt.parse(_rate.text),
       );
     });
@@ -6748,7 +6756,7 @@ class _VatTabState extends State<_VatTab> {
           ),
         ),
         const SizedBox(height: 16),
-        _field(_amount, 'مبلغ خالص (تومان)', Icons.payments_outlined,
+        _field(_amount, 'مبلغ خالص (${_moneyUnit()})', Icons.payments_outlined,
             onChanged: _recalc),
         const SizedBox(height: 12),
         _field(_rate, 'نرخ مالیات (٪)', Icons.percent, onChanged: _recalc),
@@ -6871,7 +6879,7 @@ class _ReverseVatTabState extends State<_ReverseVatTab> {
           ),
         ),
         const SizedBox(height: 16),
-        _field(_total, 'مبلغ نهایی با مالیات (تومان)', Icons.receipt_outlined,
+        _field(_total, 'مبلغ نهایی با مالیات (${_moneyUnit()})', Icons.receipt_outlined,
             onChanged: _recalc),
         const SizedBox(height: 12),
         _field(_rate, 'نرخ مالیات (٪)', Icons.percent, onChanged: _recalc),
@@ -7013,7 +7021,7 @@ class _DiscountTabState extends State<_DiscountTab> {
         ),
         const SizedBox(height: 16),
         sectionTitle('تخفیف'),
-        _field(_price, 'مبلغ / قیمت (تومان)', Icons.sell_outlined,
+        _field(_price, 'مبلغ / قیمت (${_moneyUnit()})', Icons.sell_outlined,
             onChanged: _recalc),
         const SizedBox(height: 12),
         _field(_percent, 'درصد تخفیف', Icons.percent, onChanged: _recalc),
@@ -7338,7 +7346,7 @@ class _GoldTabState extends State<_GoldTab> {
     if (fetched != null && fetched > 0) {
       _price.text = NumFmt.format(fetched);
       _priceMsg =
-          'طلای ۱۸ عیار: ${NumFmt.format(fetched)} تومان ($source)';
+          'طلای ۱۸ عیار: ${_money(fetched)} ($source)';
       _recalc();
       if (mounted) {
         setState(() => _loadingPrice = false);
@@ -7408,7 +7416,7 @@ class _GoldTabState extends State<_GoldTab> {
           textAlign: TextAlign.center,
           style: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 16),
           decoration: InputDecoration(
-            labelText: 'قیمت هر گرم طلا (تومان)',
+            labelText: 'قیمت هر گرم طلا (${_moneyUnit()})',
             labelStyle: const TextStyle(fontFamily: 'Vazirmatn'),
             border:
                 OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -7667,15 +7675,28 @@ Widget _resultCard(String title, String value, {Color? color}) {
 
 String _fmtMoney(double v) {
   if (v.isNaN || v.isInfinite) return '—';
-  return '${NumFmt.format(v)} تومان';
+  final p = CurrencyProvider.bound;
+  if (p != null) return p.formatMoney(v);
+  return '${_money(v)}';
 }
 
 /// نمایش پولی نتایج سپرده: فقط برای UI؛ مقدار محاسبه را تغییر نمی‌دهد.
-/// به نزدیک‌ترین تومان گرد می‌شود + جداکننده سه‌رقمی.
+/// گرد کردن روی مقدار نمایشی انجام می‌شود؛ منطق محاسبه دست‌نخورده می‌ماند.
 String _fmtDepositMoney(double v) {
   if (v.isNaN || v.isInfinite) return '—';
-  return '${NumFmt.format(v.round())} تومان';
+  final p = CurrencyProvider.bound;
+  if (p != null) return p.formatMoney(v.round());
+  return '${_money(v)}';
 }
+
+/// میان‌بر: مبلغ ذخیره‌شده (تومان) → متن با واحد فعلی
+String _money(num tomanValue) {
+  final p = CurrencyProvider.bound;
+  if (p != null) return p.formatMoney(tomanValue);
+  return '${NumFmt.format(tomanValue.round())} تومان';
+}
+
+String _moneyUnit() => CurrencyProvider.bound?.unitLabel ?? 'تومان';
 
 Future<void> _copyToClipboard(BuildContext context, String text) async {
   final cleaned = text.trim();
@@ -9892,7 +9913,7 @@ class _ExpensesScreenState extends State<ExpensesScreen>
                       ],
                     ),
                     const SizedBox(height: 14),
-                    const Text('بازه مبلغ (تومان)',
+                    Text('بازه مبلغ (${_moneyUnit()})',
                         style: TextStyle(fontFamily: 'Vazirmatn', fontSize: 13)),
                     const SizedBox(height: 8),
                     Row(
@@ -10324,8 +10345,8 @@ class _ExpensesScreenState extends State<ExpensesScreen>
             GroupedNumberFormatter(),
           ],
           style: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 18),
-          decoration: const InputDecoration(
-            labelText: 'سقف بودجه (تومان)',
+          decoration: InputDecoration(
+            labelText: 'سقف بودجه (${_moneyUnit()})',
             labelStyle: TextStyle(fontFamily: 'Vazirmatn'),
           ),
         ),
@@ -10651,7 +10672,8 @@ class _ExpensesScreenState extends State<ExpensesScreen>
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final amountCtrl = TextEditingController(
       text: existing != null && existing.amount > 0
-          ? NumFmt.format(existing.amount.round())
+          ? (CurrencyProvider.bound?.formatAmount(existing.amount) ??
+              NumFmt.format(existing.amount.round()))
           : '',
     );
     final noteCtrl = TextEditingController(text: existing?.note ?? '');
@@ -10731,8 +10753,8 @@ class _ExpensesScreenState extends State<ExpensesScreen>
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
                       ),
-                      decoration: const InputDecoration(
-                        labelText: 'مبلغ (تومان)',
+                      decoration: InputDecoration(
+                        labelText: 'مبلغ (${_moneyUnit()})',
                         labelStyle: TextStyle(fontFamily: 'Vazirmatn'),
                         border: OutlineInputBorder(),
                       ),
@@ -10800,7 +10822,8 @@ class _ExpensesScreenState extends State<ExpensesScreen>
                     FilledButton(
                       onPressed: () {
                         final title = titleCtrl.text.trim();
-                        final amount = NumFmt.parse(amountCtrl.text);
+                        final amount = CurrencyProvider.bound?.fromInput(NumFmt.parse(amountCtrl.text)) ??
+                            NumFmt.parse(amountCtrl.text);
                         if (title.isEmpty || amount <= 0) return;
                         Navigator.pop(
                           ctx,
@@ -11242,7 +11265,8 @@ class _ExpensesScreenState extends State<ExpensesScreen>
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final amountCtrl = TextEditingController(
       text: existing != null && existing.amount > 0
-          ? NumFmt.format(existing.amount.round())
+          ? (CurrencyProvider.bound?.formatAmount(existing.amount) ??
+              NumFmt.format(existing.amount.round()))
           : '',
     );
     final noteCtrl = TextEditingController(text: existing?.note ?? '');
@@ -11332,8 +11356,8 @@ class _ExpensesScreenState extends State<ExpensesScreen>
                           fontFamily: 'Vazirmatn',
                           fontSize: 20,
                           fontWeight: FontWeight.w800),
-                      decoration: const InputDecoration(
-                        labelText: 'مبلغ (تومان)',
+                      decoration: InputDecoration(
+                        labelText: 'مبلغ (${_moneyUnit()})',
                         labelStyle: TextStyle(fontFamily: 'Vazirmatn'),
                         border: OutlineInputBorder(),
                       ),
@@ -11401,7 +11425,8 @@ class _ExpensesScreenState extends State<ExpensesScreen>
                     FilledButton(
                       onPressed: () {
                         final title = titleCtrl.text.trim();
-                        final amount = NumFmt.parse(amountCtrl.text);
+                        final amount = CurrencyProvider.bound?.fromInput(NumFmt.parse(amountCtrl.text)) ??
+                            NumFmt.parse(amountCtrl.text);
                         if (title.isEmpty || amount <= 0) return;
                         Navigator.pop(
                           ctx,
@@ -11519,8 +11544,8 @@ class _ExpensesScreenState extends State<ExpensesScreen>
                           fontFamily: 'Vazirmatn',
                           fontSize: 20,
                           fontWeight: FontWeight.w800),
-                      decoration: const InputDecoration(
-                        labelText: 'مبلغ هدف (تومان)',
+                      decoration: InputDecoration(
+                        labelText: 'مبلغ هدف (${_moneyUnit()})',
                         labelStyle: TextStyle(fontFamily: 'Vazirmatn'),
                         border: OutlineInputBorder(),
                       ),
@@ -11610,8 +11635,8 @@ class _ExpensesScreenState extends State<ExpensesScreen>
             GroupedNumberFormatter(),
           ],
           style: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 18),
-          decoration: const InputDecoration(
-            labelText: 'مبلغ (تومان)',
+          decoration: InputDecoration(
+            labelText: 'مبلغ (${_moneyUnit()})',
             labelStyle: TextStyle(fontFamily: 'Vazirmatn'),
           ),
         ),
@@ -12930,7 +12955,7 @@ class _AddSheetState extends State<_AddSheet> {
             ),
             const SizedBox(height: 16),
             Text(
-              'مبلغ (تومان)',
+              'مبلغ (${_moneyUnit()})',
               style: TextStyle(
                 fontFamily: 'Vazirmatn',
                 fontSize: 12.5,
@@ -14791,7 +14816,7 @@ class GuideSection {
 /// راهنمای داخل اپ — با هر قابلیت جدید بخش‌ها را به‌روز کن
 class AppGuide {
   static const String title = 'راهنمای حسابگر من';
-  static const String versionLabel = '۱.۰.۹';
+  static const String versionLabel = '۱.۰.۱۱';
 
   /// متن ساده برای سازگاری با کدهای قدیمی (در صورت ارجاع)
   static String get body =>
@@ -15504,6 +15529,7 @@ class SettingsScreen extends StatelessWidget {
     final themeProvider = context.watch<ThemeProvider>();
     final feedback = context.watch<FeedbackProvider>();
     final calcUi = context.watch<CalcUiProvider>();
+    final currency = context.watch<CurrencyProvider>();
     final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
@@ -15607,6 +15633,61 @@ class SettingsScreen extends StatelessWidget {
                 ],
                 selected: {calcUi.size},
                 onSelectionChanged: (s) => calcUi.setSize(s.first),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _sectionTitle(context, 'واحد پول'),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.payments_outlined),
+                    title: Text('نمایش مبالغ',
+                        style: TextStyle(
+                            fontFamily: 'Vazirmatn',
+                            fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'در بخش مالی، هزینه، تسهیلات و چک‌ها',
+                      style:
+                          TextStyle(fontFamily: 'Vazirmatn', fontSize: 12),
+                    ),
+                  ),
+                  SegmentedButton<int>(
+                    segments: const [
+                      ButtonSegment(
+                        value: 0,
+                        label: Text('تومان',
+                            style: TextStyle(fontFamily: 'Vazirmatn')),
+                        icon: Icon(Icons.money_outlined, size: 18),
+                      ),
+                      ButtonSegment(
+                        value: 1,
+                        label: Text('ریال',
+                            style: TextStyle(fontFamily: 'Vazirmatn')),
+                        icon: Icon(Icons.currency_exchange, size: 18),
+                      ),
+                    ],
+                    selected: {currency.isRial ? 1 : 0},
+                    onSelectionChanged: (s) => currency.setUnit(s.first),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    currency.isRial
+                        ? 'مبالغ ×۱۰ نمایش داده می‌شوند (۱ تومان = ۱۰ ریال). ذخیره داخلی همچنان تومان است.'
+                        : 'مبالغ به تومان نمایش داده می‌شوند (پیشنهاد پیش‌فرض).',
+                    style: TextStyle(
+                      fontFamily: 'Vazirmatn',
+                      fontSize: 12,
+                      height: 1.4,
+                      color: scheme.onSurface.withValues(alpha: 0.55),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

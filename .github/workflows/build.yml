@@ -28,6 +28,7 @@ jobs:
     outputs:
       app_version: ${{ steps.ver.outputs.version }}
       app_name: ${{ steps.ver.outputs.name }}
+      release_signed: ${{ steps.signing.outputs.release_signed }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -214,6 +215,7 @@ jobs:
           echo "App version: $VERSION"
 
       - name: Setup release keystore
+        id: signing
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -222,6 +224,7 @@ jobs:
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
             echo "NO_RELEASE_KEY=1" >> $GITHUB_ENV
+            echo "release_signed=false" >> "$GITHUB_OUTPUT"
             echo "No KEYSTORE_BASE64 secret — using default debug signing"
             exit 0
           fi
@@ -233,6 +236,7 @@ jobs:
             echo "storeFile=hesabgar-release.jks"
           } > android/key.properties
           echo "NO_RELEASE_KEY=0" >> $GITHUB_ENV
+          echo "release_signed=true" >> "$GITHUB_OUTPUT"
           ls -la android/app/hesabgar-release.jks android/key.properties
 
       - name: Configure Gradle signing
@@ -328,7 +332,12 @@ jobs:
               exit 1
             fi
           fi
-          echo "Analyze OK (no error-level issues; exit was $CODE)"
+          if grep -qE '^[[:space:]]*warning [•-]' analyze_clean.txt; then
+            echo "Analyze found warning-level issues"
+            grep -E '^[[:space:]]*warning [•-]' analyze_clean.txt
+            exit 1
+          fi
+          echo "Analyze OK (no warning/error-level issues; exit was $CODE)"
           exit 0
 
 
@@ -396,7 +405,7 @@ jobs:
           grep R8 android/gradle.properties || true
 
       - name: Generate launcher icons
-        run: dart run flutter_launcher_icons || true
+        run: dart run flutter_launcher_icons
 
 
       - name: Disable lintVital (image_picker AGP bug)
@@ -461,6 +470,20 @@ jobs:
       - name: Build App Bundle (AAB)
         run: flutter build appbundle --release
 
+      - name: Verify APK and AAB signatures
+        run: |
+          set -euo pipefail
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          test -s "$APK"
+          test -s "$AAB"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          jarsigner -verify -verbose -certs "$AAB" > aab-signature.txt
+          grep -q "jar verified." aab-signature.txt
+          echo "APK and AAB signatures verified"
+
       - name: Collect release files
         run: |
           mkdir -p dist
@@ -486,7 +509,7 @@ jobs:
   publish-release:
     name: Publish GitHub Release (manual approval)
     needs: build
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_release == true
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_release == true && needs.build.outputs.release_signed == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write

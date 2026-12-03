@@ -145,18 +145,7 @@ class AppNotifications {
     }
   }
 
-  NotificationDetails _detailsFor(String body) => NotificationDetails(
-        android: AndroidNotificationDetails(
-          _channelId,
-          _channelName,
-          channelDescription: _channelDesc,
-          importance: Importance.high,
-          priority: Priority.high,
-          styleInformation: BigTextStyleInformation(body),
-          playSound: true,
-          enableVibration: true,
-        ),
-      );
+
 
   /// زمان‌بندی یک اعلان.
   /// الگو: اختلاف تا «الان» + TZDateTime.now(local) — مطابق مستند رسمی پلاگین

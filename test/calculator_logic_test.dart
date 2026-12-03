@@ -94,6 +94,7 @@ void main() {
     test('scientific small', () {
       final s = CalcNum.format(1.5e-8);
       expect(s.contains('e'), isTrue);
+      expect(CalcNum.format(1e-12), '1e-12');
     });
     test('parse scientific roundtrip', () {
       final v = 1.2345e12;

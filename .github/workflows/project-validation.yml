@@ -60,14 +60,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p assets/fonts
-          curl -fL --retry 3 --retry-delay 2 \\
-            -o /tmp/vazirmatn.zip \\
-            https://github.com/rastikerdar/vazirmatn/releases/download/v33.003/vazirmatn-v33.003.zip
-          unzip -o -j /tmp/vazirmatn.zip \\
-            "fonts/ttf/Vazirmatn-Regular.ttf" \\
-            "fonts/ttf/Vazirmatn-Medium.ttf" \\
-            "fonts/ttf/Vazirmatn-Bold.ttf" \\
-            -d assets/fonts/
+          curl -fL --retry 3 --retry-delay 2 -o /tmp/vazirmatn.zip https://github.com/rastikerdar/vazirmatn/releases/download/v33.003/vazirmatn-v33.003.zip
+          unzip -o -j /tmp/vazirmatn.zip "fonts/ttf/Vazirmatn-Regular.ttf" "fonts/ttf/Vazirmatn-Medium.ttf" "fonts/ttf/Vazirmatn-Bold.ttf" -d assets/fonts/
           test -s assets/fonts/Vazirmatn-Regular.ttf
           test -s assets/fonts/Vazirmatn-Medium.ttf
           test -s assets/fonts/Vazirmatn-Bold.ttf

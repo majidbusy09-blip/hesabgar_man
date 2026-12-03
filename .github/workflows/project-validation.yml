@@ -67,6 +67,14 @@ jobs:
       - name: Resolve dependencies
         run: flutter pub get
 
+      # ابزار معنایی مرکزی با Dart 3.6 قفل شده است؛ فقط این مرحله SDK قدیمی‌تر می‌خواهد.
+      - name: Set up Flutter for pinned semantic tooling
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.27.4"
+          channel: stable
+          cache: true
+
       - name: Checkout pinned JET AI semantic tooling
         uses: actions/checkout@v4
         with:
@@ -208,6 +216,13 @@ jobs:
           path: pubspec.lock
           if-no-files-found: error
           retention-days: 7
+
+      - name: Restore Flutter toolchain for application validation
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
 
       - name: Static analysis
         run: flutter analyze lib test --no-pub --no-fatal-infos --no-fatal-warnings

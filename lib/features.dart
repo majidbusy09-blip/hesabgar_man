@@ -151,8 +151,35 @@ class CalcNum {
   }
 
   /// نماد علمی را برای عبارت داخلی به رشته ده‌دهی بدون افت مقدار تبدیل می‌کند.
+  /// نماد علمی را برای عبارت داخلی به رشته ده‌دهی بدون افت مقدار تبدیل می‌کند.
   static String _expandExponential(String input) {
-    final match = RegExp(r'^(-?)(\\d+)(?:\\.(\\d+))?[eE]([+-]?\\d+)    var s = value.toStringAsExponential(10);
+    final match = RegExp(r'^(-?)(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$').firstMatch(input);
+    if (match == null) return input;
+
+    final sign = match.group(1) ?? '';
+    final integer = match.group(2)!;
+    final fraction = match.group(3) ?? '';
+    final exponent = int.parse(match.group(4)!);
+    final digits = '$integer$fraction';
+    final decimalIndex = integer.length + exponent;
+
+    late String expanded;
+    if (decimalIndex <= 0) {
+      expanded = '0.${List.filled(-decimalIndex, '0').join()}$digits';
+    } else if (decimalIndex >= digits.length) {
+      expanded = '$digits${List.filled(decimalIndex - digits.length, '0').join()}';
+    } else {
+      expanded = '${digits.substring(0, decimalIndex)}.${digits.substring(decimalIndex)}';
+    }
+    if (expanded.contains('.')) {
+      expanded = expanded.replaceAll(RegExp(r'0+$'), '');
+      expanded = expanded.replaceAll(RegExp(r'\.$'), '');
+    }
+    return '$sign$expanded';
+  }
+
+  static String _scientific(double value) {
+    var s = value.toStringAsExponential(10);
     final parts = s.split('e');
     if (parts.length != 2) return s;
     var mant = parts[0];
@@ -165,7 +192,6 @@ class CalcNum {
     final expNum = int.tryParse(exp.replaceAll('+', '').replaceAll('-', '')) ?? 0;
     return '${mant}e$sign$expNum';
   }
-
   /// پارس امن متن نمایشی (با یا بدون ویرگول) به double
   static double? parse(String text) {
     final t = CalcNum.toLatinDigits(text)

@@ -16,9 +16,9 @@ jobs:
       github.event.issue.pull_request == null &&
       github.event.issue.state == 'open' &&
       contains(github.event.issue.labels.*.name, 'agent-task')
-    uses: majidbusy09-blip/project-control-plane/.github/workflows/task-intake-reusable.yml@6f08ade4d6b627d3484df031db98466819c81415
+    uses: majidbusy09-blip/project-control-plane/.github/workflows/task-intake-reusable.yml@b9b6bdc1b3f8c78a1abfa35ed87f3ef52a2ac411
     with:
       event_json: ${{ toJSON(github.event) }}
-      central_ref: "6f08ade4d6b627d3484df031db98466819c81415"
+      central_ref: "b9b6bdc1b3f8c78a1abfa35ed87f3ef52a2ac411"
       persist: true
     secrets: inherit

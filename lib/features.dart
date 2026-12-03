@@ -112,8 +112,8 @@ class CalcNum {
     }
     var s = value.toStringAsFixed(12);
     if (s.contains('.')) {
-      s = s.replaceAll(RegExp(r'0+\$'), '');
-      s = s.replaceAll(RegExp(r'\.\$'), '');
+      s = s.replaceAll(RegExp(r'0+$'), '');
+      s = s.replaceAll(RegExp(r'\.$'), '');
     }
     return s;
   }
@@ -676,16 +676,6 @@ class CalculatorLogic {
   /// درج × ضمنی در جاهایی که کاربر ننوشته
   String _insertImplicitMultiplication(String expr) {
     // رقم یا ) یا pi یا e قبل از ( یا تابع یا ثابت
-    final patterns = <RegExp>[
-      // 2(  یا )(  یا π( بعد از نرمال‌سازی (pi)(
-      RegExp(r'(\d|\))\s*\('),
-      // 2sin 2cos ...
-      RegExp(
-          r'(\d)\s*(sin|cos|tan|asin|acos|atan|ln|log|sqrt|cbrt|abs|exp|nroot)\s*\('),
-      // )sin
-      RegExp(
-          r'\)\s*(sin|cos|tan|asin|acos|atan|ln|log|sqrt|cbrt|abs|exp)\s*\('),
-    ];
     var out = expr;
     // 2( → 2*(
     out = out.replaceAllMapped(RegExp(r'(\d)\s*\('), (m) => '${m[1]}*(');
@@ -1511,7 +1501,6 @@ class CompoundSystem {
     // units: [ساعت base=60, دقیقه base=60, ثانیه base=1]
     // total_seconds = h*3600 + m*60 + s
     var total = 0;
-    var factor = 1;
     // اول ضریب‌ها را از کوچک به بزرگ بساز
     final factors = List<int>.filled(units.length, 1);
     for (var i = units.length - 2; i >= 0; i--) {
@@ -2410,20 +2399,6 @@ class _FinanceScreenState extends State<FinanceScreen> {
     );
   }
 
-  void _soon(BuildContext context, String name) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '$name به‌زودی در مراحل بعد اضافه می‌شود',
-          style: const TextStyle(fontFamily: 'Vazirmatn'),
-        ),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-      ),
-    );
-  }
-
   Widget _sectionTitle(BuildContext context, String text) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
@@ -2729,62 +2704,6 @@ class _FinanceHeroCard extends StatelessWidget {
                   fontSize: 12,
                   height: 1.3,
                   color: scheme.onSurface.withValues(alpha: 0.55),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// کارت مربعی ابزار اصلی (ردیف سه‌تایی)
-class _FinanceMainTile extends StatelessWidget {
-  const _FinanceMainTile({
-    required this.icon,
-    required this.title,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surface,
-      elevation: 0,
-      borderRadius: BorderRadius.circular(16),
-      shadowColor: Colors.black12,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: scheme.outlineVariant.withValues(alpha: 0.35),
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 28, color: const Color(0xFFB08D57)),
-              const SizedBox(height: 10),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFamily: 'Vazirmatn',
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  height: 1.25,
                 ),
               ),
             ],
@@ -6011,55 +5930,6 @@ class _LoanTabState extends State<_LoanTab> {
     );
   }
 
-  Widget _statChip(ColorScheme scheme, String label, String value) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        children: [
-          Text(value,
-              style: TextStyle(
-                  fontFamily: 'Vazirmatn',
-                  fontWeight: FontWeight.w800,
-                  fontSize: 15,
-                  color: scheme.primary)),
-          Text(label,
-              style: TextStyle(
-                  fontFamily: 'Vazirmatn',
-                  fontSize: 11,
-                  color: scheme.onSurface.withValues(alpha: 0.55))),
-        ],
-      ),
-    );
-  }
-
-  Widget _statRow(ColorScheme scheme, String label, double amount) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(label,
-                style: TextStyle(
-                    fontFamily: 'Vazirmatn',
-                    fontSize: 12.5,
-                    color: scheme.onSurface.withValues(alpha: 0.65))),
-          ),
-          Text(
-            '${_money(amount)}',
-            style: const TextStyle(
-                fontFamily: 'Vazirmatn',
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _field(
     TextEditingController c,
     String label,
@@ -7740,30 +7610,6 @@ class _GoldTabState extends State<_GoldTab> {
   }
 }
 
-Widget _readonlyRow(String title, double value) {
-  return InputDecorator(
-    decoration: InputDecoration(
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(title,
-              style: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 14)),
-        ),
-        Text(
-          _money(value),
-          style: const TextStyle(
-              fontFamily: 'Vazirmatn',
-              fontSize: 16,
-              fontWeight: FontWeight.bold),
-        ),
-      ],
-    ),
-  );
-}
-
 Widget _field(TextEditingController c, String label, IconData icon,
     {bool integer = false, VoidCallback? onChanged}) {
   return TextField(
@@ -7793,32 +7639,6 @@ Widget _field(TextEditingController c, String label, IconData icon,
       filled: true,
     ),
   );
-}
-
-Widget _resultCard(String title, String value, {Color? color}) {
-  return Card(
-    margin: const EdgeInsets.only(bottom: 10),
-    child: ListTile(
-      title: Text(title,
-          style: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 14)),
-      trailing: Text(
-        value,
-        style: TextStyle(
-          fontFamily: 'Vazirmatn',
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-          color: color ?? AppColors.primary,
-        ),
-      ),
-    ),
-  );
-}
-
-String _fmtMoney(double v) {
-  if (v.isNaN || v.isInfinite) return '—';
-  final p = CurrencyProvider.bound;
-  if (p != null) return p.formatMoney(v);
-  return '${NumFmt.format(v.round())} تومان';
 }
 
 /// نمایش پولی نتایج سپرده: فقط برای UI؛ مقدار محاسبه را تغییر نمی‌دهد.
@@ -12821,7 +12641,6 @@ class _ExpensesScreenState extends State<ExpensesScreen>
             const Text('—', style: TextStyle(fontFamily: 'Vazirmatn'))
           else
             ...list.map((c) {
-              final isUsed = used(c.id) || used(c.name);
               return Card(
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
@@ -16030,7 +15849,6 @@ class AccountingLogic {
   double _total = 0;
   String _entry = '';
   bool _entryFresh = true; // بعد از عملگر، رقم جدید جایگزین می‌شود
-  bool _showTotal = true;
   /// آخرین عملوند برای تکرار +/− (رفتار ماشین حساب اداری Sharp/Casio)
   double _lastOperand = 0;
   bool _hasLastOperand = false;
@@ -16163,7 +15981,6 @@ class AccountingLogic {
     if (_entryFresh) {
       _entry = '';
       _entryFresh = false;
-      _showTotal = false;
       _percentFlag = false;
     }
     if (d == '000') {
@@ -16191,21 +16008,18 @@ class AccountingLogic {
     _entry = _entry.substring(0, _entry.length - 1);
     if (_entry.isEmpty) {
       _entryFresh = true;
-      _showTotal = true;
     }
   }
 
   void clearEntry() {
     _entry = '';
     _entryFresh = true;
-    _showTotal = true;
   }
 
   void clearAll() {
     _total = 0;
     _entry = '';
     _entryFresh = true;
-    _showTotal = true;
     _lastOperand = 0;
     _hasLastOperand = false;
     _lastSign = 0;
@@ -16256,7 +16070,6 @@ class AccountingLogic {
     _lastSign = 0;
     _entry = '';
     _entryFresh = true;
-    _showTotal = true;
   }
 
   void _applyMulDiv(double operand) {
@@ -16276,7 +16089,6 @@ class AccountingLogic {
         _pendingMulDiv = null;
         _entry = '';
         _entryFresh = true;
-        _showTotal = true;
         return;
       }
       _total = _total / operand;
@@ -16288,7 +16100,6 @@ class AccountingLogic {
     _lastSign = 0;
     _entry = '';
     _entryFresh = true;
-    _showTotal = true;
   }
 
   /// رفتار ماشین حساب اداری برای + و − (اعمال فوری + تکرار ثابت)
@@ -16303,7 +16114,6 @@ class AccountingLogic {
       // بعد از بستن ×÷ با +/− دیگر همان لحظه جمع تکراری نکن
       _entry = '';
       _entryFresh = true;
-      _showTotal = true;
       return;
     }
 
@@ -16321,7 +16131,6 @@ class AccountingLogic {
     } else {
       _entry = '';
       _entryFresh = true;
-      _showTotal = true;
       return;
     }
 
@@ -16329,7 +16138,6 @@ class AccountingLogic {
     _pushTape(sign > 0 ? '+' : '−', moneyFormat(operand), moneyFormat(_total),);
     _entry = '';
     _entryFresh = true;
-    _showTotal = true;
   }
 
   /// درصد:
@@ -16343,7 +16151,6 @@ class AccountingLogic {
       // فقط پرچم درصد؛ نمایش همان عدد می‌ماند
       _percentFlag = true;
       _entryFresh = false;
-      _showTotal = false;
       return;
     }
     // بدون ×÷: مقدار ریالیِ درصد از جمع
@@ -16354,7 +16161,6 @@ class AccountingLogic {
       _entry = CalcNum.format(v / 100.0);
     }
     _entryFresh = false;
-    _showTotal = false;
     _percentFlag = false;
   }
 
@@ -16370,7 +16176,6 @@ class AccountingLogic {
         _pendingMulDiv = null;
         _entry = '';
         _entryFresh = true;
-        _showTotal = true;
       }
       return;
     }
@@ -16383,7 +16188,6 @@ class AccountingLogic {
     }
     _entry = '';
     _entryFresh = true;
-    _showTotal = true;
   }
 
   void toggleSign() {

@@ -1075,8 +1075,6 @@ class _CalendarScreenState extends State<CalendarScreen>
   }
 
   Jalali get _selectedJ => Jalali.fromDateTime(_selectedG ?? DateTime.now());
-  HijriDate get _selectedH =>
-      HijriDate.fromGregorian(_selectedG ?? DateTime.now());
 
   void _goToday() {
     final now = DateTime.now();
@@ -1090,7 +1088,6 @@ class _CalendarScreenState extends State<CalendarScreen>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final season = SeasonTheme.ofJalali(_focused);
     if (_loading) {
       return Scaffold(
         appBar: AppBar(title: const Text('تقویم')),
@@ -3458,14 +3455,12 @@ class _LiveQiblaSheet extends StatefulWidget {
   final String cityName;
   final Color primary;
   final Color soft;
-  final VoidCallback? onChangeCity;
 
   const _LiveQiblaSheet({
     required this.qiblaBearing,
     required this.cityName,
     required this.primary,
     required this.soft,
-    this.onChangeCity,
   });
 
   @override

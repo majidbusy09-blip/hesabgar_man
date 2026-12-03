@@ -2,7 +2,7 @@ name: حسابگر من — Flutter Pull Request Validation
 
 on:
   push:
-    branches: [main, jet-ai/onboarding-memory-and-ci, 'jet-ai/**']
+    branches: [main, build-intake-20261130, jet-ai/onboarding-memory-and-ci, 'jet-ai/**']
     paths:
       - "lib/**"
       - "test/**"
@@ -52,7 +52,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.27.4"
+          flutter-version: "3.50.1"
           channel: stable
           cache: true
 

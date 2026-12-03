@@ -1399,7 +1399,7 @@ class _CheckFormPageState extends State<CheckFormPage> {
               ? Stack(
                   fit: StackFit.expand,
                   children: [
-                    Image.file(File(path!), fit: BoxFit.cover),
+                    Image.file(File(path), fit: BoxFit.cover),
                     Align(
                       alignment: Alignment.bottomCenter,
                       child: Container(

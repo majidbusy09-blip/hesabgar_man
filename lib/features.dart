@@ -2896,9 +2896,12 @@ class _DepositTabState extends State<_DepositTab> {
 
   void _recalc() {
     if (!mounted) return;
+    final principalEntered = NumFmt.parse(_principal.text);
+    final principal = CurrencyProvider.bound?.fromInput(principalEntered) ??
+        principalEntered;
     setState(() {
       _r = FinanceLogic.depositSimple(
-        principal: NumFmt.parse(_principal.text),
+        principal: principal,
         annualRatePercent: NumFmt.parse(_rate.text),
       );
     });
@@ -2913,6 +2916,7 @@ class _DepositTabState extends State<_DepositTab> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<CurrencyProvider>();
     final scheme = Theme.of(context).colorScheme;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
@@ -6205,8 +6209,10 @@ class _ProfitLossTabState extends State<_ProfitLossTab> {
 
   void _recalc() {
     if (!mounted) return;
-    final buy = NumFmt.parse(_buy.text);
-    final sell = NumFmt.parse(_sell.text);
+    final buy = CurrencyProvider.bound?.fromInput(NumFmt.parse(_buy.text)) ??
+        NumFmt.parse(_buy.text);
+    final sell = CurrencyProvider.bound?.fromInput(NumFmt.parse(_sell.text)) ??
+        NumFmt.parse(_sell.text);
     final hasInput = _buy.text.trim().isNotEmpty || _sell.text.trim().isNotEmpty;
     if (!hasInput) {
       setState(() {
@@ -6243,6 +6249,7 @@ class _ProfitLossTabState extends State<_ProfitLossTab> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<CurrencyProvider>();
     final scheme = Theme.of(context).colorScheme;
     final amount = _r?['amount'];
     final pct = _r?['percent'];
@@ -6741,6 +6748,7 @@ class _VatTabState extends State<_VatTab> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<CurrencyProvider>();
     final scheme = Theme.of(context).colorScheme;
     final has = NumFmt.parse(_amount.text) > 0;
     return ListView(
@@ -6847,9 +6855,11 @@ class _ReverseVatTabState extends State<_ReverseVatTab> {
 
   void _recalc() {
     if (!mounted) return;
+    final totalEntered = NumFmt.parse(_total.text);
+    final total = CurrencyProvider.bound?.fromInput(totalEntered) ?? totalEntered;
     setState(() {
       _r = FinanceLogic.reverseVat(
-        totalWithVat: NumFmt.parse(_total.text),
+        totalWithVat: total,
         vatPercent: NumFmt.parse(_rate.text),
       );
     });
@@ -6864,6 +6874,7 @@ class _ReverseVatTabState extends State<_ReverseVatTab> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<CurrencyProvider>();
     final scheme = Theme.of(context).colorScheme;
     final has = NumFmt.parse(_total.text) > 0;
     return ListView(
@@ -6964,8 +6975,11 @@ class _DiscountTabState extends State<_DiscountTab> {
   void _recalc() {
     if (!mounted) return;
     setState(() {
+      final priceEntered = NumFmt.parse(_price.text);
+      final price = CurrencyProvider.bound?.fromInput(priceEntered) ??
+          priceEntered;
       _r = FinanceLogic.discount(
-        price: NumFmt.parse(_price.text),
+        price: price,
         percent: NumFmt.parse(_percent.text),
       );
       final a = NumFmt.parse(_from.text);
@@ -6989,6 +7003,7 @@ class _DiscountTabState extends State<_DiscountTab> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<CurrencyProvider>();
     final scheme = Theme.of(context).colorScheme;
     final hasPrice = NumFmt.parse(_price.text) > 0;
 
@@ -7177,9 +7192,13 @@ class _GoldTabState extends State<_GoldTab> {
 
   void _recalc() {
     if (!mounted) return;
+    final cur = CurrencyProvider.bound;
+    final priceEntered = NumFmt.parse(_price.text);
+    final priceToman =
+        cur?.fromInput(priceEntered) ?? priceEntered;
     setState(() {
       _r = FinanceLogic.goldPrice(
-        pricePerGram: NumFmt.parse(_price.text),
+        pricePerGram: priceToman,
         weightGram: NumFmt.parse(_weight.text),
         wagePercent: NumFmt.parse(_wage.text),
         profitPercent: NumFmt.parse(_profit.text),
@@ -7344,7 +7363,7 @@ class _GoldTabState extends State<_GoldTab> {
 
     final fetched = price;
     if (fetched != null && fetched > 0) {
-      _price.text = NumFmt.format(fetched);
+      _price.text = CurrencyProvider.bound?.formatAmount(fetched) ?? NumFmt.format(fetched.round());
       _priceMsg =
           'طلای ۱۸ عیار: ${_money(fetched)} ($source)';
       _recalc();
@@ -7372,6 +7391,7 @@ class _GoldTabState extends State<_GoldTab> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<CurrencyProvider>();
     final scheme = Theme.of(context).colorScheme;
     final hasResult =
         NumFmt.parse(_price.text) > 0 && NumFmt.parse(_weight.text) > 0;
@@ -7612,7 +7632,7 @@ Widget _readonlyRow(String title, double value) {
               style: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 14)),
         ),
         Text(
-          NumFmt.format(value),
+          _money(value),
           style: const TextStyle(
               fontFamily: 'Vazirmatn',
               fontSize: 16,
@@ -9100,6 +9120,18 @@ class _ExpensesScreenState extends State<ExpensesScreen>
   }
 
   String _fmt(double v) {
+    final p = CurrencyProvider.bound;
+    if (p != null) {
+      final shown = p.toDisplay(v);
+      final neg = shown < 0;
+      final s = shown.abs().round().toString();
+      final buf = StringBuffer();
+      for (var i = 0; i < s.length; i++) {
+        if (i > 0 && (s.length - i) % 3 == 0) buf.write(',');
+        buf.write(s[i]);
+      }
+      return '${neg ? '-' : ''}${buf.toString()} ${p.unitLabel}';
+    }
     final neg = v < 0;
     final s = v.abs().toStringAsFixed(0);
     final buf = StringBuffer();
@@ -9107,7 +9139,7 @@ class _ExpensesScreenState extends State<ExpensesScreen>
       if (i > 0 && (s.length - i) % 3 == 0) buf.write(',');
       buf.write(s[i]);
     }
-    return '${neg ? '-' : ''}${buf.toString()}';
+    return '${neg ? '-' : ''}${buf.toString()} تومان';
   }
 
   Future<void> _openEditor({Expense? existing, bool income = false}) async {
@@ -9179,6 +9211,7 @@ class _ExpensesScreenState extends State<ExpensesScreen>
 
   @override
   Widget build(BuildContext context) {
+    context.watch<CurrencyProvider>();
     final scheme = Theme.of(context).colorScheme;
     final monthExp = _monthExp;
     final monthInc = _monthInc;

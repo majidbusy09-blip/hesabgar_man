@@ -75,6 +75,10 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Print Dart 3.6 analyzer diagnostics for semantic-index investigation
+        continue-on-error: true
+        run: dart analyze lib
+
       - name: Checkout pinned JET AI semantic tooling
         uses: actions/checkout@v4
         with:

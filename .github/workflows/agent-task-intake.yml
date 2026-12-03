@@ -22,7 +22,7 @@ jobs:
         with:
           repository: majidbusy09-blip/project-control-plane
           ref: b9b6bdc1b3f8c78a1abfa35ed87f3ef52a2ac411
-          token: ${{ secrets.JET_AI_CENTRAL_DISPATCH_TOKEN }}
+          token: ${{ secrets.JET_AI_CONTROL_PLANE_WRITE_TOKEN }}
           path: .jet-ai/central
           fetch-depth: 0
           persist-credentials: true

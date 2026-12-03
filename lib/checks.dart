@@ -1001,7 +1001,7 @@ class _ChecksScreenState extends State<ChecksScreen>
                     fontFamily: 'Vazirmatn',
                     fontWeight: FontWeight.w900,
                     fontSize: 20)),
-            Text('$sum ت',
+            Text(sum,
                 style: TextStyle(
                     fontFamily: 'Vazirmatn',
                     fontSize: 12,

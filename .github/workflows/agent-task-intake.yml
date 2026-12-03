@@ -2,8 +2,8 @@ name: JET AI - Hesabgar Read-Only Task Intake
 
 on:
   issues:
-    # A task is admitted when the agent-task label is added; "opened" would
-    # duplicate the labeled event when an issue is created with that label.
+    # A task is admitted when the agent-task label is added; edited events
+    # revalidate the exact current Issue state and payload.
     types: [labeled, edited]
 
 permissions:
@@ -11,9 +11,14 @@ permissions:
   issues: read
 
 jobs:
-  validate-and-package:
-    uses: majidbusy09-blip/jetconfig-vpn/.github/workflows/agent-task-intake-reusable.yml@798537245da039217010ab750f95561060bd5f76
-    permissions:
-      contents: read
-      issues: read
+  validate-and-ingest:
+    if: >-
+      github.event.issue.pull_request == null &&
+      github.event.issue.state == 'open' &&
+      contains(github.event.issue.labels.*.name, 'agent-task')
+    uses: majidbusy09-blip/project-control-plane/.github/workflows/task-intake-reusable.yml@b9b6bdc1b3f8c78a1abfa35ed87f3ef52a2ac411
+    with:
+      event_json: ${{ toJSON(github.event) }}
+      central_ref: "b9b6bdc1b3f8c78a1abfa35ed87f3ef52a2ac411"
+      persist: true
     secrets: inherit

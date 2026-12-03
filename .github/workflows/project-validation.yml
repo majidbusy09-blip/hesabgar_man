@@ -75,9 +75,12 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Print Dart 3.6 analyzer diagnostics for semantic-index investigation
+      - name: Resolve app dependencies for the pinned Dart 3.6 toolchain
         continue-on-error: true
-        run: dart analyze lib
+        run: |
+          set -euo pipefail
+          flutter pub get --enforce-lockfile
+          dart analyze lib
 
       - name: Checkout pinned JET AI semantic tooling
         uses: actions/checkout@v4
@@ -227,6 +230,9 @@ jobs:
           flutter-version: "3.50.1"
           channel: stable
           cache: true
+
+      - name: Resolve app dependencies for the primary Flutter toolchain
+        run: flutter pub get --enforce-lockfile
 
       - name: Static analysis
         run: flutter analyze lib test --no-pub --no-fatal-infos --no-fatal-warnings

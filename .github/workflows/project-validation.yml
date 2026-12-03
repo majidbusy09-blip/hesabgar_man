@@ -67,26 +67,14 @@ jobs:
       - name: Resolve dependencies
         run: flutter pub get
 
-      # ابزار معنایی مرکزی با Dart 3.6 قفل شده است؛ فقط این مرحله SDK قدیمی‌تر می‌خواهد.
-      - name: Set up Flutter for pinned semantic tooling
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: "3.27.4"
-          channel: stable
-          cache: true
-
-      - name: Resolve app dependencies for the pinned Dart 3.6 toolchain
-        continue-on-error: true
-        run: |
-          set -euo pipefail
-          flutter pub get --enforce-lockfile
-          dart analyze lib
+      - name: Analyze application sources with the primary Flutter SDK
+        run: dart analyze lib
 
       - name: Checkout pinned JET AI semantic tooling
         uses: actions/checkout@v4
         with:
           repository: majidbusy09-blip/jetconfig-vpn
-          ref: 69ae924cdcd768747e7f99aa996b6d4e45266b6c
+          ref: 7674b3af4baadb4198fb8acae34a8357fea9f881
           path: .jet-ai/central
 
       - name: Run project-bound resolved source-index smoke test
@@ -99,7 +87,7 @@ jobs:
           manifest_repository_id="$(jq -r '.repository.repository_id' "$manifest")"
           test "$EXPECTED_REPOSITORY_ID" = "$manifest_repository_id"
           test "$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
-          dart pub get --enforce-lockfile
+          dart pub get
           dart run bin/resolve.dart --write \
             --repository-root="$GITHUB_WORKSPACE" \
             --project-manifest="$manifest" \
@@ -223,13 +211,6 @@ jobs:
           path: pubspec.lock
           if-no-files-found: error
           retention-days: 7
-
-      - name: Restore Flutter toolchain for application validation
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: "3.50.1"
-          channel: stable
-          cache: true
 
       - name: Resolve app dependencies for the primary Flutter toolchain
         run: flutter pub get --enforce-lockfile

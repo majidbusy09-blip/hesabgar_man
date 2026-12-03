@@ -54,8 +54,8 @@ class CalcNum {
         buf.write('.');
         continue;
       }
-      if (c == '٬' || c == '،') {
-        continue;
+      if (c == '٬' || c == '،' || c == ',') {
+        continue; // جداکننده هزارگان لاتین/فارسی
       }
       buf.write(c);
     }
@@ -100,6 +100,22 @@ class CalcNum {
     return expr.replaceAllMapped(RegExp(r'\d+\.?\d*'), (m) {
       return groupDigits(m[0]!);
     });
+  }
+
+  /// عدد برای موتور محاسبه (بدون ویرگول هزارگان)
+  static String plainNumber(double value) {
+    if (value.isNaN || value.isInfinite) return '0';
+    if (value == 0) return '0';
+    final nearest = value.roundToDouble();
+    if ((value - nearest).abs() < _intEps && value.abs() < 1e15) {
+      return nearest.toInt().toString();
+    }
+    var s = value.toStringAsFixed(12);
+    if (s.contains('.')) {
+      s = s.replaceAll(RegExp(r'0+\$'), '');
+      s = s.replaceAll(RegExp(r'\.\$'), '');
+    }
+    return s;
   }
 
   static String format(double value) {
@@ -660,6 +676,16 @@ class CalculatorLogic {
   /// درج × ضمنی در جاهایی که کاربر ننوشته
   String _insertImplicitMultiplication(String expr) {
     // رقم یا ) یا pi یا e قبل از ( یا تابع یا ثابت
+    final patterns = <RegExp>[
+      // 2(  یا )(  یا π( بعد از نرمال‌سازی (pi)(
+      RegExp(r'(\d|\))\s*\('),
+      // 2sin 2cos ...
+      RegExp(
+          r'(\d)\s*(sin|cos|tan|asin|acos|atan|ln|log|sqrt|cbrt|abs|exp|nroot)\s*\('),
+      // )sin
+      RegExp(
+          r'\)\s*(sin|cos|tan|asin|acos|atan|ln|log|sqrt|cbrt|abs|exp)\s*\('),
+    ];
     var out = expr;
     // 2( → 2*(
     out = out.replaceAllMapped(RegExp(r'(\d)\s*\('), (m) => '${m[1]}*(');
@@ -804,12 +830,14 @@ class CalculatorLogic {
     }
 
     final calculatedResult = CalcNum.format(value);
+    // عبارت داخلی بدون جداکننده هزارگان تا بعد از = بشود ادامه داد (× ÷ + −)
+    final plainExpr = CalcNum.plainNumber(value);
     _history.insert(0, {'exp': CalcNum.formatExpression(_expression), 'res': calculatedResult});
     if (_history.length > 100) _history.removeLast();
     _persistHistory();
     _lastValue = value; // دقت کامل برای ادامه محاسبه / حافظه
     _result = calculatedResult;
-    _expression = calculatedResult;
+    _expression = plainExpr;
     _livePreview = '';
     _openParens = 0;
     _justEvaluated = true;
@@ -1483,6 +1511,7 @@ class CompoundSystem {
     // units: [ساعت base=60, دقیقه base=60, ثانیه base=1]
     // total_seconds = h*3600 + m*60 + s
     var total = 0;
+    var factor = 1;
     // اول ضریب‌ها را از کوچک به بزرگ بساز
     final factors = List<int>.filled(units.length, 1);
     for (var i = units.length - 2; i >= 0; i--) {
@@ -2381,6 +2410,19 @@ class _FinanceScreenState extends State<FinanceScreen> {
     );
   }
 
+  void _soon(BuildContext context, String name) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '$name به‌زودی در مراحل بعد اضافه می‌شود',
+          style: const TextStyle(fontFamily: 'Vazirmatn'),
+        ),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
 
   Widget _sectionTitle(BuildContext context, String text) {
     final scheme = Theme.of(context).colorScheme;
@@ -2698,6 +2740,60 @@ class _FinanceHeroCard extends StatelessWidget {
 }
 
 /// کارت مربعی ابزار اصلی (ردیف سه‌تایی)
+class _FinanceMainTile extends StatelessWidget {
+  const _FinanceMainTile({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surface,
+      elevation: 0,
+      borderRadius: BorderRadius.circular(16),
+      shadowColor: Colors.black12,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: scheme.outlineVariant.withValues(alpha: 0.35),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 28, color: const Color(0xFFB08D57)),
+              const SizedBox(height: 10),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontFamily: 'Vazirmatn',
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  height: 1.25,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _FinanceListGroup extends StatelessWidget {
   const _FinanceListGroup({required this.children});
@@ -3294,6 +3390,32 @@ class _LoanTabState extends State<_LoanTab> {
     return '${r.toStringAsFixed(1)}٪';
   }
 
+  /// جمع همهٔ اقساط سررسید این ماه (پرداخت‌شده + نشده)
+  double get _thisMonthInstallmentsDue {
+    final jNow = Jalali.fromDateTime(DateTime.now());
+    double sum = 0;
+    for (final loan in _loans) {
+      final idx = loan.installmentIndexForJalaliMonth(jNow);
+      if (idx == null) continue;
+      sum += loan.monthlyPayment;
+    }
+    return sum;
+  }
+
+  /// اقساط این ماه که پرداخت شده‌اند
+  double get _thisMonthInstallmentsPaid {
+    final jNow = Jalali.fromDateTime(DateTime.now());
+    double sum = 0;
+    for (final loan in _loans) {
+      final idx = loan.installmentIndexForJalaliMonth(jNow);
+      if (idx == null) continue;
+      if (!loan.isPaid(idx)) continue;
+      sum += loan.monthlyPayment;
+    }
+    return sum;
+  }
+
+  /// باقی‌مانده اقساط این ماه (هنوز پرداخت‌نشده)
   double get _thisMonthInstallmentsTotal {
     final jNow = Jalali.fromDateTime(DateTime.now());
     double sum = 0;
@@ -4972,7 +5094,9 @@ class _LoanTabState extends State<_LoanTab> {
 
   List<Widget> _buildMyLoans(
       ColorScheme scheme, Widget Function(String) sectionTitle) {
-    final monthTotal = _thisMonthInstallmentsTotal;
+    final monthDue = _thisMonthInstallmentsDue;
+    final monthPaid = _thisMonthInstallmentsPaid;
+    final monthTotal = _thisMonthInstallmentsTotal; // باقی‌مانده
     final jNow = Jalali.fromDateTime(DateTime.now());
     final sortedLoans = [..._loans]
       ..sort((a, b) {
@@ -5132,96 +5256,171 @@ class _LoanTabState extends State<_LoanTab> {
           ),
         ),
       const SizedBox(height: 4),
-      // —— مجموع اقساط این ماه ——
-      Card(
-        elevation: 0,
-        color: monthTotal > 0
-            ? const Color(0xFFFFF8E1)
-            : const Color(0xFFE8F5E9),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: monthTotal > 0
-              ? Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.event_note,
-                            size: 18, color: Colors.orange.shade800),
-                        const SizedBox(width: 6),
+      // —— اقساط این ماه: جمع / پرداخت‌شده / باقی‌مانده ——
+      Builder(builder: (context) {
+        final due = monthDue;
+        final paid = monthPaid;
+        final remain = monthTotal;
+        final allClear = due > 0 && remain <= 0;
+        final accent = allClear
+            ? const Color(0xFF2E7D32)
+            : const Color(0xFFE65100);
+        final bg = allClear
+            ? const Color(0xFFE8F5E9)
+            : const Color(0xFFFFF8E1);
+        Widget line(String label, String value, {bool bold = false, Color? valueColor}) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontFamily: 'Vazirmatn',
+                      fontSize: bold ? 14 : 13,
+                      fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
+                      color: scheme.onSurface.withValues(alpha: bold ? 0.9 : 0.65),
+                    ),
+                  ),
+                ),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontFamily: 'Vazirmatn',
+                    fontSize: bold ? 18 : 14,
+                    fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
+                    color: valueColor ?? (bold ? accent : scheme.onSurface),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+        return Card(
+          elevation: 0,
+          color: bg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(color: accent.withValues(alpha: 0.18)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: due <= 0
+                ? Column(
+                    children: [
+                      Icon(Icons.event_busy_outlined,
+                          color: scheme.onSurface.withValues(alpha: 0.35),
+                          size: 28),
+                      const SizedBox(height: 8),
+                      Text(
+                        'این ماه قسطی در سررسید نیست',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: 'Vazirmatn',
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: scheme.onSurface.withValues(alpha: 0.55),
+                        ),
+                      ),
+                      if (nearestNextLabel != null) ...[
+                        const SizedBox(height: 6),
                         Text(
-                          'مجموع اقساط این ماه',
+                          'نزدیک‌ترین قسط: $nearestNextLabel',
+                          textAlign: TextAlign.center,
                           style: TextStyle(
                             fontFamily: 'Vazirmatn',
-                            fontSize: 13,
-                            color: Colors.orange.shade900,
+                            fontSize: 12.5,
+                            color: scheme.onSurface.withValues(alpha: 0.45),
                           ),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      _moneyAmount(monthTotal),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: 'Vazirmatn',
-                        fontSize: 26,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.orange.shade900,
-                      ),
-                    ),
-                    Text(
-                      _moneyUnit(),
-                      style: TextStyle(
-                        fontFamily: 'Vazirmatn',
-                        fontSize: 12,
-                        color: Colors.orange.shade800.withValues(alpha: 0.8),
-                      ),
-                    ),
-                  ],
-                )
-              : Column(
-                  children: [
-                    Icon(Icons.verified, color: Colors.green.shade700, size: 28),
-                    const SizedBox(height: 8),
-                    Text(
-                      'اقساط این ماه پرداخت شده است',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: 'Vazirmatn',
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.green.shade800,
-                      ),
-                    ),
-                    if (nearestNextLabel != null) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        'نزدیک‌ترین قسط: $nearestNextLabel',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: 'Vazirmatn',
-                          fontSize: 12.5,
-                          color: Colors.green.shade900.withValues(alpha: 0.75),
-                        ),
-                      ),
-                    ] else ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        'قسط فعالی باقی نمانده است',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: 'Vazirmatn',
-                          fontSize: 12.5,
-                          color: Colors.green.shade900.withValues(alpha: 0.7),
-                        ),
-                      ),
                     ],
-                  ],
-                ),
-        ),
-      ),
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: accent.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(Icons.calendar_month_rounded,
+                                size: 20, color: accent),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'اقساط این ماه',
+                              style: TextStyle(
+                                fontFamily: 'Vazirmatn',
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: accent,
+                              ),
+                            ),
+                          ),
+                          if (allClear)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF2E7D32)
+                                    .withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: const Text(
+                                'تسویه شد',
+                                style: TextStyle(
+                                  fontFamily: 'Vazirmatn',
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF2E7D32),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      line('مجموع اقساط این ماه', _money(due)),
+                      line('پرداخت‌شده تاکنون', _money(paid),
+                          valueColor: const Color(0xFF2E7D32)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Divider(
+                          height: 1,
+                          color: accent.withValues(alpha: 0.2),
+                        ),
+                      ),
+                      line(
+                        'باقی‌مانده این ماه',
+                        _money(remain),
+                        bold: true,
+                        valueColor: remain > 0
+                            ? const Color(0xFFE65100)
+                            : const Color(0xFF2E7D32),
+                      ),
+                      if (allClear && nearestNextLabel != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          'نزدیک‌ترین قسط بعدی: $nearestNextLabel',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'Vazirmatn',
+                            fontSize: 12,
+                            color: scheme.onSurface.withValues(alpha: 0.5),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+          ),
+        );
+      }),
+
       if (_duesNext7Days.isNotEmpty) ...[
         Card(
           elevation: 0,
@@ -5812,7 +6011,54 @@ class _LoanTabState extends State<_LoanTab> {
     );
   }
 
+  Widget _statChip(ColorScheme scheme, String label, String value) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        children: [
+          Text(value,
+              style: TextStyle(
+                  fontFamily: 'Vazirmatn',
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                  color: scheme.primary)),
+          Text(label,
+              style: TextStyle(
+                  fontFamily: 'Vazirmatn',
+                  fontSize: 11,
+                  color: scheme.onSurface.withValues(alpha: 0.55))),
+        ],
+      ),
+    );
+  }
 
+  Widget _statRow(ColorScheme scheme, String label, double amount) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(label,
+                style: TextStyle(
+                    fontFamily: 'Vazirmatn',
+                    fontSize: 12.5,
+                    color: scheme.onSurface.withValues(alpha: 0.65))),
+          ),
+          Text(
+            '${_money(amount)}',
+            style: const TextStyle(
+                fontFamily: 'Vazirmatn',
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _field(
     TextEditingController c,
@@ -7248,7 +7494,7 @@ class _GoldTabState extends State<_GoldTab> {
     } else {
       setState(() {
         _priceMsg =
-            'اتصال به سرورهای نرخ برقرار نشد (اینترنت/فیلتر). قیمت را دستی وارد کنید.';
+            'دریافت نرخ آنلاین ممکن نشد. لطفاً قیمت را دستی وارد کنید.';
         _loadingPrice = false;
       });
     }
@@ -7494,6 +7740,29 @@ class _GoldTabState extends State<_GoldTab> {
   }
 }
 
+Widget _readonlyRow(String title, double value) {
+  return InputDecorator(
+    decoration: InputDecoration(
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(title,
+              style: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 14)),
+        ),
+        Text(
+          _money(value),
+          style: const TextStyle(
+              fontFamily: 'Vazirmatn',
+              fontSize: 16,
+              fontWeight: FontWeight.bold),
+        ),
+      ],
+    ),
+  );
+}
 
 Widget _field(TextEditingController c, String label, IconData icon,
     {bool integer = false, VoidCallback? onChanged}) {
@@ -7526,7 +7795,31 @@ Widget _field(TextEditingController c, String label, IconData icon,
   );
 }
 
+Widget _resultCard(String title, String value, {Color? color}) {
+  return Card(
+    margin: const EdgeInsets.only(bottom: 10),
+    child: ListTile(
+      title: Text(title,
+          style: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 14)),
+      trailing: Text(
+        value,
+        style: TextStyle(
+          fontFamily: 'Vazirmatn',
+          fontSize: 18,
+          fontWeight: FontWeight.bold,
+          color: color ?? AppColors.primary,
+        ),
+      ),
+    ),
+  );
+}
 
+String _fmtMoney(double v) {
+  if (v.isNaN || v.isInfinite) return '—';
+  final p = CurrencyProvider.bound;
+  if (p != null) return p.formatMoney(v);
+  return '${NumFmt.format(v.round())} تومان';
+}
 
 /// نمایش پولی نتایج سپرده: فقط برای UI؛ مقدار محاسبه را تغییر نمی‌دهد.
 /// گرد کردن روی مقدار نمایشی انجام می‌شود؛ منطق محاسبه دست‌نخورده می‌ماند.
@@ -12528,6 +12821,7 @@ class _ExpensesScreenState extends State<ExpensesScreen>
             const Text('—', style: TextStyle(fontFamily: 'Vazirmatn'))
           else
             ...list.map((c) {
+              final isUsed = used(c.id) || used(c.name);
               return Card(
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
@@ -14683,7 +14977,7 @@ class GuideSection {
 /// راهنمای داخل اپ — با هر قابلیت جدید بخش‌ها را به‌روز کن
 class AppGuide {
   static const String title = 'راهنمای حسابگر من';
-  static const String versionLabel = '۱.۰.۱۱';
+  static const String versionLabel = '۱.۰.۱۲';
 
   /// متن ساده برای سازگاری با کدهای قدیمی (در صورت ارجاع)
   static String get body =>
@@ -14809,7 +15103,7 @@ class AppGuide {
         GuideItem(
           title: 'محاسبه طلا',
           body:
-              'قیمت گرم، وزن، اجرت، سود فروشنده و مالیات را وارد کنید یا نرخ آنلاین بگیرید. نتیجه تقریبی و بر اساس ورودی شماست.',
+              'قیمت هر گرم، وزن، اجرت، سود و مالیات را وارد کنید یا نرخ روز را بگیرید.',
         ),
         GuideItem(
           title: 'سود سپرده و تخفیف',
@@ -15545,8 +15839,8 @@ class SettingsScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(
                     currency.isRial
-                        ? 'مبالغ ×۱۰ نمایش داده می‌شوند (۱ تومان = ۱۰ ریال). ذخیره داخلی همچنان تومان است.'
-                        : 'مبالغ به تومان نمایش داده می‌شوند (پیشنهاد پیش‌فرض).',
+                        ? 'همه مبلغ‌ها به ریال نشان داده می‌شوند (هر ۱۰ ریال برابر ۱ تومان است).'
+                        : 'همه مبلغ‌ها به تومان نشان داده می‌شوند.',
                     style: TextStyle(
                       fontFamily: 'Vazirmatn',
                       fontSize: 12,
@@ -15604,7 +15898,7 @@ class SettingsScreen extends StatelessWidget {
                   title: const Text('تهیه نسخه پشتیبان',
                       style: TextStyle(fontFamily: 'Vazirmatn')),
                   subtitle: const Text(
-                      'ذخیره فایل JSON و اشتراک‌گذاری',
+                      'ساخت فایل پشتیبان و اشتراک‌گذاری',
                       style:
                           TextStyle(fontFamily: 'Vazirmatn', fontSize: 12)),
                   onTap: () => _backupAndShare(context),
@@ -15615,7 +15909,7 @@ class SettingsScreen extends StatelessWidget {
                   title: const Text('بازیابی از فایل',
                       style: TextStyle(fontFamily: 'Vazirmatn')),
                   subtitle: const Text(
-                      'انتخاب فایل JSON از حافظه گوشی',
+                      'انتخاب فایل پشتیبان از حافظه گوشی',
                       style:
                           TextStyle(fontFamily: 'Vazirmatn', fontSize: 12)),
                   onTap: () => _restoreFromFile(context),
@@ -15623,9 +15917,9 @@ class SettingsScreen extends StatelessWidget {
                 const Divider(height: 1),
                 ListTile(
                   leading: Icon(Icons.paste, color: scheme.primary),
-                  title: const Text('بازیابی با چسباندن JSON',
+                  title: const Text('بازیابی با چسباندن متن پشتیبان',
                       style: TextStyle(fontFamily: 'Vazirmatn')),
-                  subtitle: const Text('روش پیشرفته / کمکی',
+                  subtitle: const Text('اگر فایل پشتیبان را به‌صورت متن دارید',
                       style:
                           TextStyle(fontFamily: 'Vazirmatn', fontSize: 12)),
                   onTap: () => _restoreFromPaste(context),
@@ -15736,6 +16030,7 @@ class AccountingLogic {
   double _total = 0;
   String _entry = '';
   bool _entryFresh = true; // بعد از عملگر، رقم جدید جایگزین می‌شود
+  bool _showTotal = true;
   /// آخرین عملوند برای تکرار +/− (رفتار ماشین حساب اداری Sharp/Casio)
   double _lastOperand = 0;
   bool _hasLastOperand = false;
@@ -15868,6 +16163,7 @@ class AccountingLogic {
     if (_entryFresh) {
       _entry = '';
       _entryFresh = false;
+      _showTotal = false;
       _percentFlag = false;
     }
     if (d == '000') {
@@ -15895,18 +16191,21 @@ class AccountingLogic {
     _entry = _entry.substring(0, _entry.length - 1);
     if (_entry.isEmpty) {
       _entryFresh = true;
+      _showTotal = true;
     }
   }
 
   void clearEntry() {
     _entry = '';
     _entryFresh = true;
+    _showTotal = true;
   }
 
   void clearAll() {
     _total = 0;
     _entry = '';
     _entryFresh = true;
+    _showTotal = true;
     _lastOperand = 0;
     _hasLastOperand = false;
     _lastSign = 0;
@@ -15957,6 +16256,7 @@ class AccountingLogic {
     _lastSign = 0;
     _entry = '';
     _entryFresh = true;
+    _showTotal = true;
   }
 
   void _applyMulDiv(double operand) {
@@ -15976,6 +16276,7 @@ class AccountingLogic {
         _pendingMulDiv = null;
         _entry = '';
         _entryFresh = true;
+        _showTotal = true;
         return;
       }
       _total = _total / operand;
@@ -15987,6 +16288,7 @@ class AccountingLogic {
     _lastSign = 0;
     _entry = '';
     _entryFresh = true;
+    _showTotal = true;
   }
 
   /// رفتار ماشین حساب اداری برای + و − (اعمال فوری + تکرار ثابت)
@@ -16001,6 +16303,7 @@ class AccountingLogic {
       // بعد از بستن ×÷ با +/− دیگر همان لحظه جمع تکراری نکن
       _entry = '';
       _entryFresh = true;
+      _showTotal = true;
       return;
     }
 
@@ -16018,6 +16321,7 @@ class AccountingLogic {
     } else {
       _entry = '';
       _entryFresh = true;
+      _showTotal = true;
       return;
     }
 
@@ -16025,6 +16329,7 @@ class AccountingLogic {
     _pushTape(sign > 0 ? '+' : '−', moneyFormat(operand), moneyFormat(_total),);
     _entry = '';
     _entryFresh = true;
+    _showTotal = true;
   }
 
   /// درصد:
@@ -16038,6 +16343,7 @@ class AccountingLogic {
       // فقط پرچم درصد؛ نمایش همان عدد می‌ماند
       _percentFlag = true;
       _entryFresh = false;
+      _showTotal = false;
       return;
     }
     // بدون ×÷: مقدار ریالیِ درصد از جمع
@@ -16048,6 +16354,7 @@ class AccountingLogic {
       _entry = CalcNum.format(v / 100.0);
     }
     _entryFresh = false;
+    _showTotal = false;
     _percentFlag = false;
   }
 
@@ -16063,6 +16370,7 @@ class AccountingLogic {
         _pendingMulDiv = null;
         _entry = '';
         _entryFresh = true;
+        _showTotal = true;
       }
       return;
     }
@@ -16075,6 +16383,7 @@ class AccountingLogic {
     }
     _entry = '';
     _entryFresh = true;
+    _showTotal = true;
   }
 
   void toggleSign() {

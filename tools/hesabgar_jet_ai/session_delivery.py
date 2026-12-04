@@ -362,8 +362,8 @@ def prepare_and_persist_session(
         "context": session["context"],
         "code_executed": False,
         "patch_applied": False,
-        "committed": False,
-        "pushed": False,
+        "committed": True,
+        "pushed": persistence.get("pushed") is True,
     }
 
 

@@ -50,14 +50,25 @@ class HesabgarIssueLeaseCommandTests(unittest.TestCase):
             patch("tools.hesabgar_jet_ai.github_issue_lease_command.execute_lease_operation", return_value=result) as execute,
             patch("tools.hesabgar_jet_ai.github_issue_lease_command.build_schema3_handoff", return_value=handoff) as build_handoff,
         ):
-            artifact = build_issue_lease_artifact(event(), central_root="/trusted/central",
-                                                  token="test-token", base_sha=BASE, now=NOW)
+            artifact = build_issue_lease_artifact(
+                event(), central_root="/trusted/central", token="test-token",
+                base_sha=BASE, now=NOW, run_id=100, run_attempt=1,
+            )
         self.assertEqual(artifact["status"], "verified")
         self.assertEqual(artifact["handoff"], handoff)
         self.assertTrue(artifact["lease_claimed"])
         self.assertEqual(execute.call_args.kwargs["owner"], "grok")
         self.assertEqual(execute.call_args.kwargs["base_sha"], BASE)
         self.assertEqual(build_handoff.call_args.kwargs["lease_result"], result)
+        self.assertEqual(build_handoff.call_args.kwargs["provenance"], {
+            "issue_number": 81,
+            "issue_url": "https://github.com/" + REPOSITORY_FULL_NAME + "/issues/81",
+            "issue_body_sha256": __import__("hashlib").sha256(
+                event()["issue"]["body"].encode("utf-8")
+            ).hexdigest(),
+            "run_id": 100,
+            "run_attempt": 1,
+        })
 
     def test_other_repository_is_rejected_before_registry_or_transport(self):
         payload = event()

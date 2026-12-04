@@ -7,3 +7,14 @@ undefined
 - The local remote fixture is not a real GitHub lease claim. No real lock ref was created; the trusted central manifest still says `registered`, and adapter lifecycle guard blocks claim/renew/release.
 - Application source remains at `b140ddc4e9117ab47efd358cda330fe100e85192`; app version `1.0.12+13`; Flutter `3.50.1`. No app source, version, signing, release, model API, execution, patch, or deployment change occurred.
 - Next: implement the Hesabgar Issue-comment workflow to emit lease-verified schema-3 handoff artifacts under the same lifecycle gate, then integrate central `task_session` and `session_state_persistence` with per-Issue serialization and exact-head persistence.
+
+
+## 2026-12-04 — Hesabgar Issue-comment workflow and central session persistence
+- Central PR #37 merged Grok-owned project-bound task support and correct audit actors; exact-head validation run `47420001056` passed 301 tests.
+- Central PR #38 merged safe ephemeral workspace recovery; exact-head run `47420466936` passed 302 tests and post-merge run `47420554402` passed. A fresh runner can recreate a missing task branch from the exact lease base; a present dirty/advanced branch remains rejected.
+- Hesabgar PR #57 merged the lifecycle-gated Issue-comment lease workflow and central session-delivery integration (`40608ea58d69b2637fa089804a042aeef6d9f404`). It uses separate sibling checkouts for the project, pinned central code, and writable central `task-inbox` state.
+- Hesabgar PR #60 merged central state-registry freshness validation and verified recovery bundles for local commits whose fast-forward push is refused (`b85d8f4ffe02ee5d0cb4df5ae86a2870fffbc87e`). Exact-head run `47421609198` passed 31 tests; post-merge adapter run `47421691840` passed.
+- Hesabgar PR #61 merged the stale registry snapshot rejection regression test (`8813839384669391cd8b63bd69ffb0a4c3afbb66`); exact-head run `47421863547` passed 31 tests.
+- Active path, once separately authorized, validates Issue/task/run provenance, exact lease base, project binding, bounded allowlisted source files, task-inbox manifest/schema freshness, prior handoff/audit refs on renewal, and persists only the canonical session-state delta using central fast-forward-only persistence. If push is refused after local commit, a verified Git bundle is prepared for recovery.
+- The live central manifest remains `registered`; no real lease, workspace, or session was created. No model API/call, source execution, patch application, release, or deployment occurred. App source remains `b140ddc4e9117ab47efd358cda330fe100e85192`; version `1.0.12+13`; Flutter `3.50.1`.
+- Next: complete a separate readiness/activation review, then run a controlled active-path acceptance test. Do not activate or claim a real lease as part of ordinary CI.

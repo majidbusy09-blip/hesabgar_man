@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "tools/hesabgar_jet_ai/**"
+      - "tools/hesabgar_jet_ai/tests/**"
       - ".github/workflows/hesabgar-agent-adapter.yml"
   push:
     branches: [main]

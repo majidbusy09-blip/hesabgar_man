@@ -177,7 +177,7 @@ def _create_recovery_bundle(state_root: Path, expected_head: str, bundle_path: s
     target = Path(bundle_path)
     target.parent.mkdir(parents=True, exist_ok=True)
     created = subprocess.run(
-        ["git", "bundle", "create", str(target), expected_head + ".." + local_head],
+        ["git", "bundle", "create", str(target), "HEAD", "^" + expected_head],
         cwd=state_root, text=True, capture_output=True, check=False, shell=False,
     )
     if created.returncode:

@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Any
 from jet_ai_control_plane.github_issue_lease_command import IssueLeaseCommandError, build_issue_lease_request, parse_lease_comment
 from jet_ai_control_plane.github_task_protocol import GitHubTaskError, validate_issue_body
+from jet_ai_control_plane.github_issue_intake import load_project_configuration
+from jet_ai_control_plane.project_registry import manifest_digest
 from .lease_adapter import (
     HesabgarLeaseAdapterError, REPOSITORY_FULL_NAME, build_schema3_handoff,
     execute_lease_operation, resolve_hesabgar_context,
@@ -50,7 +52,80 @@ def _current_head() -> str:
         raise HesabgarIssueLeaseError("Could not resolve the checked-out default-branch commit.")
     return sha
 
-def build_issue_lease_artifact(event: Any, *, central_root: str | Path, token: str, base_sha: str, now: str, run_id: int | None = None, run_attempt: int | None = None) -> dict[str, Any]:
+def _validate_state_snapshot(central_root: str | Path, state_root: str | Path, binding: dict[str, Any]) -> None:
+    """Reject a stale task-inbox registry before any real lease operation."""
+    try:
+        code_schema, code_manifests = load_project_configuration(Path(central_root))
+        state_schema, state_manifests = load_project_configuration(Path(state_root))
+    except Exception as exc:
+        raise HesabgarIssueLeaseError("Central code/state registry could not be loaded.") from exc
+    code_digests = {item.get("project_id"): manifest_digest(item) for item in code_manifests}
+    state_digests = {item.get("project_id"): manifest_digest(item) for item in state_manifests}
+    if code_schema != state_schema or code_digests != state_digests:
+        raise HesabgarIssueLeaseError("Central task-inbox registry snapshot is stale; synchronize it before claiming a lease.")
+    manifest = next((item for item in state_manifests if item.get("project_id") == binding.get("project_id")), None)
+    if manifest is None or manifest_digest(manifest) != binding.get("manifest_sha256"):
+        raise HesabgarIssueLeaseError("Task-inbox Hesabgar manifest does not match the task binding.")
+
+
+def _validate_canonical_inbox(
+    state_root: str | Path, *, task: dict[str, Any], binding: dict[str, Any],
+    issue_number: int,
+) -> dict[str, Any]:
+    """Require an eligible canonical inbox record before touching the lease ref."""
+    root = Path(state_root)
+    if root.is_symlink() or not root.is_dir() or not (root / ".git").exists():
+        raise HesabgarIssueLeaseError("Writable central task-inbox checkout is missing.")
+    try:
+        branch = subprocess.run(
+            ["git", "branch", "--show-current"], cwd=root, text=True,
+            capture_output=True, check=False, shell=False,
+        )
+    except OSError as exc:
+        raise HesabgarIssueLeaseError("Could not inspect the central task-inbox branch.") from exc
+    if branch.returncode != 0 or branch.stdout.strip() != "task-inbox":
+        raise HesabgarIssueLeaseError("Central state checkout must be on task-inbox.")
+    path = root / ".agent" / "inbox" / binding["repository_id"] / (str(issue_number) + ".json")
+    if path.is_symlink() or not path.is_file():
+        raise HesabgarIssueLeaseError("Canonical central inbox record is missing or unsafe.")
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise HesabgarIssueLeaseError("Canonical central inbox record is unreadable.") from exc
+    artifact = record.get("intake_artifact") if isinstance(record, dict) else None
+    if (
+        not isinstance(record, dict)
+        or record.get("repository_id") != binding["repository_id"]
+        or record.get("repository") != REPOSITORY_FULL_NAME
+        or record.get("issue_number") != issue_number
+        or record.get("project_id") != binding["project_id"]
+        or record.get("task_id") != task.get("task_id")
+        or record.get("manifest_sha256") != binding["manifest_sha256"]
+        or not isinstance(artifact, dict)
+        or artifact.get("implementation_eligible") is not True
+        or artifact.get("project_binding") != binding
+        or artifact.get("task") != task
+    ):
+        raise HesabgarIssueLeaseError("Canonical inbox task is missing, stale, cross-project, or not implementation-eligible.")
+    status = record.get("queue_status")
+    session = record.get("session")
+    if status == "awaiting_claim":
+        if session is not None:
+            raise HesabgarIssueLeaseError("Awaiting-claim inbox record unexpectedly contains a prepared session.")
+    elif status == "in_progress":
+        if (
+            not isinstance(session, dict)
+            or session.get("status") != "workspace_prepared"
+            or not isinstance(session.get("latest_handoff_ref"), str)
+            or not isinstance(session.get("latest_audit_ref"), str)
+        ):
+            raise HesabgarIssueLeaseError("In-progress inbox record lacks valid handoff/audit resume references.")
+    else:
+        raise HesabgarIssueLeaseError("Canonical inbox task is not in a claimable or resumable queue state.")
+    return record
+
+
+def build_issue_lease_artifact(event: Any, *, central_root: str | Path, state_root: str | Path, token: str, base_sha: str, now: str, run_id: int | None = None, run_attempt: int | None = None) -> dict[str, Any]:
     issue, comment, repository = _validate_event_envelope(event)
     try:
         task = validate_issue_body(issue.get("body"), repository_metadata=repository, allow_legacy_jet_vpn=False)
@@ -70,6 +145,11 @@ def build_issue_lease_artifact(event: Any, *, central_root: str | Path, token: s
             "issue_number": issue["number"], "lease_claimed": False,
             "model_called": False, "source_executed": False,
         }
+    # All central preconditions are checked before a remote lease ref can change.
+    _validate_state_snapshot(central_root, state_root, binding)
+    _validate_canonical_inbox(
+        state_root, task=task, binding=binding, issue_number=issue["number"],
+    )
     try:
         request = build_issue_lease_request(event)
     except IssueLeaseCommandError as exc:
@@ -112,6 +192,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--event-file", required=True)
     parser.add_argument("--central-root", required=True)
+    parser.add_argument("--state-root", required=True)
     parser.add_argument("--output", required=True)
     args = parser.parse_args(argv)
     try:
@@ -124,7 +205,8 @@ def main(argv: list[str] | None = None) -> int:
         run_id = int(os.environ.get("GITHUB_RUN_ID", "0"))
         run_attempt = int(os.environ.get("GITHUB_RUN_ATTEMPT", "0"))
         artifact = build_issue_lease_artifact(
-            event, central_root=args.central_root, token=token, base_sha=base_sha, now=now,
+            event, central_root=args.central_root, state_root=args.state_root,
+            token=token, base_sha=base_sha, now=now,
             run_id=run_id, run_attempt=run_attempt,
         )
         target = Path(args.output)

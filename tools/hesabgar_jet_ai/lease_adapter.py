@@ -191,7 +191,7 @@ def execute_lease_operation(
                 token=token,
                 project_binding=checked_binding,
             )
-    except LeaseGitError as exc:
+    except (LeaseGitError, LeaseError) as exc:
         raise HesabgarLeaseAdapterError("Shared GitHub lease transport failed closed.") from exc
 
     if not isinstance(result, dict) or not isinstance(result.get("record"), dict):
@@ -215,8 +215,12 @@ def execute_lease_operation(
         or not SHA_RE.fullmatch(result["lock_commit"])
     ):
         raise HesabgarLeaseAdapterError("Shared transport result differs from the canonical Hesabgar lease.")
-    if operation in {"claim", "renew"} and record.get("status") != "active":
-        raise HesabgarLeaseAdapterError("Claim/renew transport did not return an active lease.")
+    if operation in {"claim", "renew"} and (
+        record.get("status") != "active"
+        or result.get("base_sha") != record.get("base_sha")
+        or result.get("expires_at") != record.get("expires_at")
+    ):
+        raise HesabgarLeaseAdapterError("Claim/renew transport summary differs from the canonical active lease.")
     if operation == "release" and record.get("status") != "released":
         raise HesabgarLeaseAdapterError("Release transport did not return a released lease.")
     return result

@@ -38,7 +38,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: majidbusy09-blip/project-control-plane
-          ref: b2dfe8175d48f1cec127d9e171ffeda9915b00cc
+          ref: faeda110c64b5edbc8b4b8ecd74750b851829b0e
           token: ${{ secrets.JET_AI_CONTROL_PLANE_WRITE_TOKEN }}
           path: central-code
           fetch-depth: 1

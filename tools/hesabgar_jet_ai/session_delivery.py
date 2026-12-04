@@ -281,6 +281,9 @@ def prepare_and_persist_session(
     session = prepare_human_task_session(
         project_root=project,
         state_root=state,
+        manifest=manifest,
+        schema=schema,
+        existing_manifests=[item for item in manifests if item.get("project_id") != PROJECT_ID],
         handoff=handoff,
         repository_metadata=repo_metadata,
         source_paths=source_paths,

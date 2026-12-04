@@ -7,7 +7,7 @@
 - Current application-source baseline: `b140ddc4e9117ab47efd358cda330fe100e85192` (PR #12; subsequent PRs #13–#18 changed documentation or CI/workflow configuration only).
 - App version in `pubspec.yaml`: `1.0.12+13` (unchanged).
 - Package: `hesabgar_man`.
-- Dedicated validation workflow pins Flutter `3.50.1`; Dart `3.6.2` is bundled with that toolchain.
+- Dedicated validation workflow pins Flutter `3.50.1`; Dart version is the SDK bundled with that pinned Flutter release.
 - Reviewed `pubspec.lock` is committed. Its SHA-256 is `5e758df74d809f0b11c56f834364456d16d7d1bf48534312bc08dd84fa542cac`.
 
 ## Latest verified checkpoint — 2026-11-26

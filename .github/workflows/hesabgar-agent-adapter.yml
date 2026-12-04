@@ -48,6 +48,7 @@ jobs:
       - name: Run adapter fixture tests
         env:
           PYTHONPATH: .jet-ai/central/src:.
+          JET_AI_CENTRAL_ROOT: .jet-ai/central
           PYTHONDONTWRITEBYTECODE: "1"
         run: |
           set -euo pipefail

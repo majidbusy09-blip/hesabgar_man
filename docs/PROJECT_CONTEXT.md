@@ -7,7 +7,7 @@
 - Repository: `majidbusy09-blip/hesabgar_man`
 - Immutable GitHub repository ID: `1423683236`
 - Default branch: `main`
-- Current verified main baseline: `ac17572a10d0ffb2ddca7774fda75dffabace693` (latest tooling/docs-only integration commit)
+- Current verified main baseline: `8813839384669391cd8b63bd69ffb0a4c3afbb66` (latest session workflow/test integration commit)
 - Application-source baseline: `b140ddc4e9117ab47efd358cda330fe100e85192` (unchanged by later JET AI tooling commits)
 - `pubspec.yaml` version: `1.0.12+13` (preserved; do not bump without explicit owner request)
 - Package name: `hesabgar_man`
@@ -70,3 +70,13 @@
 - It delegates to the shared central GitHub-ref lease transport only after the lifecycle gate, validates canonical lease results, and preserves the exact `claimed_at` record.
 - Contract tests include a local bare Git remote integration; no live GitHub lock ref or real lease is created by tests.
 - Central issue-comment workflow and central `task_session` / `session_state_persistence` integration are still pending. Keep lifecycle `registered`; no real lease is permitted yet.
+
+
+## Human-operated task-session delivery — 2026-12-04
+- The Issue-comment workflow is implemented at `.github/workflows/hesabgar-agent-lease-commands.yml`. It accepts only trusted owner/member/collaborator comments on open `agent-task` Issues and serializes lease operations per Issue.
+- It checks out the Hesabgar project, pinned central code, and writable central `task-inbox` state as separate sibling trees. The central code pin is `faeda110c64b5edbc8b4b8ecd74750b851829b0e`.
+- While lifecycle is `registered`, the lease command returns a blocked result before calling transport. No real lease has been claimed.
+- For a future active lifecycle, the workflow adds Issue body SHA-256, Issue URL/number, workflow run ID/attempt, and deterministic handoff ID; prepares a bounded source context from the exact lease base and task allow/exclude patterns; calls central `task_session`; and persists only the canonical inbox/handoff/audit delta with central `session_state_persistence` using fast-forward-only push.
+- The state checkout's schema and full manifest digest set must match the pinned central-code checkout. Stale state snapshots fail closed. If a local state commit is created but its push is refused, a verified Git bundle is uploaded for manual recovery.
+- The workflow does not call ChatGPT/Grok APIs, execute application source, apply patches, merge PRs, release, or deploy. Human-operated ChatGPT/Grok work remains separate from GitHub task/session preparation.
+- The project remains `registered` pending a separate readiness/activation approval. App source baseline `b140ddc4e9117ab47efd358cda330fe100e85192`; version `1.0.12+13`; Flutter `3.50.1`.

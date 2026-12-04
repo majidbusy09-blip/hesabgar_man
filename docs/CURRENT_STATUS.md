@@ -3,7 +3,7 @@
 ## Verified baseline
 - Target repository: `majidbusy09-blip/hesabgar_man` (immutable GitHub repository ID: `1423683236`).
 - Default branch: `main`.
-- Current main commit: `5d19a5a234df0aee2208e333b604e5bfc7e79443` (PR #30 clarifies the separate least-privilege credentials required by the cross-repository bridge).
+- Current main commit: `5d19a5a234df0aee2208e333b604e5bfc7e79443` (PR #46 routes task intake through the independent central control plane).
 - Current application-source baseline: `b140ddc4e9117ab47efd358cda330fe100e85192` (PR #12; subsequent PRs #13–#18 changed documentation or CI/workflow configuration only).
 - App version in `pubspec.yaml`: `1.0.12+13` (unchanged).
 - Package: `hesabgar_man`.

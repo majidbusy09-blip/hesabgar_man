@@ -15,6 +15,7 @@ from tools.hesabgar_jet_ai.lease_adapter import (
     REPOSITORY_ID,
     HesabgarLeaseAdapterError,
     authorize_lease_operation,
+    execute_lease_operation,
     build_schema3_handoff,
     lease_namespace,
     resolve_hesabgar_context,
@@ -173,6 +174,63 @@ class HesabgarBindingTests(unittest.TestCase):
         authorize_lease_operation(
             manifest=manifest("active"), binding=binding(), operation="claim"
         )
+
+    def test_registered_project_is_blocked_before_shared_transport_is_called(self):
+        from unittest.mock import patch
+        with patch("jet_ai_control_plane.github_lease_git.claim_or_renew") as claim:
+            with self.assertRaisesRegex(HesabgarLeaseAdapterError, "registered, not active"):
+                execute_lease_operation(
+                    manifest=manifest("registered"), binding=binding(),
+                    operation="claim", task_id=task()["task_id"], owner="grok",
+                    claim_id="a" * 16, token="test-token", now=NOW, base_sha=BASE,
+                )
+            claim.assert_not_called()
+
+    def test_active_grok_claim_uses_shared_transport_and_exact_project_binding(self):
+        from unittest.mock import patch
+        result = lease_result()
+        result["owner"] = "grok"
+        result["record"]["owner"] = "grok"
+        with patch(
+            "jet_ai_control_plane.github_lease_git.claim_or_renew",
+            return_value=result,
+        ) as claim:
+            actual = execute_lease_operation(
+                manifest=manifest("active"), binding=binding(),
+                operation="claim", task_id=task()["task_id"], owner="grok",
+                claim_id="a" * 16, token="test-token", now=NOW, base_sha=BASE,
+            )
+        self.assertEqual(actual["record"]["owner"], "grok")
+        self.assertEqual(actual["record"]["project_binding"], binding())
+        self.assertEqual(claim.call_args.kwargs["repository"], REPOSITORY_FULL_NAME)
+        self.assertEqual(claim.call_args.kwargs["project_binding"], binding())
+        self.assertEqual(claim.call_args.kwargs["base_sha"], BASE)
+
+    def test_renew_requires_previous_claim_before_transport(self):
+        from unittest.mock import patch
+        with patch("jet_ai_control_plane.github_lease_git.claim_or_renew") as claim:
+            with self.assertRaisesRegex(HesabgarLeaseAdapterError, "previous active claim"):
+                execute_lease_operation(
+                    manifest=manifest("active"), binding=binding(),
+                    operation="renew", task_id=task()["task_id"], owner="chatgpt",
+                    claim_id="b" * 16, token="test-token", now=NOW,
+                )
+            claim.assert_not_called()
+
+    def test_shared_transport_summary_base_mismatch_is_rejected(self):
+        from unittest.mock import patch
+        result = lease_result()
+        result["base_sha"] = "c" * 40
+        with patch(
+            "jet_ai_control_plane.github_lease_git.claim_or_renew",
+            return_value=result,
+        ):
+            with self.assertRaises(HesabgarLeaseAdapterError):
+                execute_lease_operation(
+                    manifest=manifest("active"), binding=binding(),
+                    operation="claim", task_id=task()["task_id"], owner="chatgpt",
+                    claim_id="a" * 16, token="test-token", now=NOW, base_sha=BASE,
+                )
 
     def test_handoff_preserves_original_claimed_at_exactly(self):
         result = lease_result()

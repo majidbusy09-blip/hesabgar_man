@@ -14,8 +14,10 @@ lease and schema-3 handoff contracts.
   including its original `claimed_at`, when constructing schema-3 handoffs.
 - Rejects summary/record mismatches, expired leases, missing canonical fields,
   stale manifest bindings, and cross-project records.
+- Exposes a guarded operation wrapper for the shared GitHub-ref transport.
 - Refuses all real lease operations while the central manifest lifecycle is
-  `registered`.
+  `registered`; after activation, the wrapper passes only the fixed Hesabgar
+  repository identity and exact project binding to the shared transport.
 
 ## Deliberate non-capabilities
 

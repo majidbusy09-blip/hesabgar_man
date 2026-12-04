@@ -69,6 +69,7 @@ jobs:
           python -m tools.hesabgar_jet_ai.github_issue_lease_command
           --event-file "$GITHUB_EVENT_PATH"
           --central-root "$GITHUB_WORKSPACE/central-code"
+          --state-root "$GITHUB_WORKSPACE/central-state"
           --output "$RUNNER_TEMP/hesabgar-lease-result.json"
 
       - name: Prepare human task workspace and persist session state

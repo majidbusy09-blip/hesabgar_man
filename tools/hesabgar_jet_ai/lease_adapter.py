@@ -119,6 +119,113 @@ def authorize_lease_operation(
         ) from exc
 
 
+def execute_lease_operation(
+    *,
+    manifest: dict[str, Any],
+    binding: dict[str, Any],
+    operation: str,
+    task_id: str,
+    owner: str,
+    claim_id: str,
+    token: str,
+    now: str,
+    base_sha: str | None = None,
+    duration_minutes: int = 60,
+    previous_claim_id: str | None = None,
+) -> dict[str, Any]:
+    """Call the shared GitHub-ref transport only after the central lifecycle gate."""
+    checked_binding = validate_lease_binding(binding)
+    authorize_lease_operation(
+        manifest=manifest, binding=checked_binding, operation=operation
+    )
+    if not isinstance(task_id, str) or not TASK_ID_RE.fullmatch(task_id):
+        raise HesabgarLeaseAdapterError("Task ID is malformed.")
+    if owner not in {"chatgpt", "grok", "human"}:
+        raise HesabgarLeaseAdapterError("Lease owner is not supported by the shared contract.")
+    if not isinstance(claim_id, str) or not re.fullmatch(r"[a-f0-9]{16,64}", claim_id):
+        raise HesabgarLeaseAdapterError("Claim ID must be 16-64 lowercase hexadecimal characters.")
+    if not isinstance(token, str) or not token.strip():
+        raise HesabgarLeaseAdapterError("A GitHub token is required by the shared transport.")
+    if not isinstance(now, str):
+        raise HesabgarLeaseAdapterError("A timezone-aware operation timestamp is required.")
+    _utc(now, "Operation time")
+    if operation == "claim":
+        if not isinstance(base_sha, str) or not SHA_RE.fullmatch(base_sha):
+            raise HesabgarLeaseAdapterError("A full pinned base SHA is required for a new claim.")
+    elif operation == "renew":
+        if previous_claim_id is None or not re.fullmatch(r"[a-f0-9]{16,64}", previous_claim_id):
+            raise HesabgarLeaseAdapterError("Renewal requires the previous active claim ID.")
+        if base_sha is not None:
+            raise HesabgarLeaseAdapterError("Renewal must inherit the existing pinned base SHA.")
+    elif operation != "release":
+        raise HesabgarLeaseAdapterError("Unsupported lease operation.")
+
+    from jet_ai_control_plane.github_lease_git import (
+        LeaseGitError,
+        claim_or_renew,
+        release,
+    )
+
+    try:
+        if operation in {"claim", "renew"}:
+            result = claim_or_renew(
+                operation=operation,
+                task_id=task_id,
+                owner=owner,
+                claim_id=claim_id,
+                base_sha=base_sha,
+                duration_minutes=duration_minutes,
+                now=now,
+                repository=REPOSITORY_FULL_NAME,
+                token=token,
+                previous_claim_id=previous_claim_id,
+                project_binding=checked_binding,
+            )
+        else:
+            result = release(
+                task_id=task_id,
+                owner=owner,
+                claim_id=claim_id,
+                now=now,
+                repository=REPOSITORY_FULL_NAME,
+                token=token,
+                project_binding=checked_binding,
+            )
+    except (LeaseGitError, LeaseError) as exc:
+        raise HesabgarLeaseAdapterError("Shared GitHub lease transport failed closed.") from exc
+
+    if not isinstance(result, dict) or not isinstance(result.get("record"), dict):
+        raise HesabgarLeaseAdapterError("Shared transport did not return the canonical lease record.")
+    try:
+        record = validate_lease(result["record"])
+    except LeaseError as exc:
+        raise HesabgarLeaseAdapterError("Shared transport returned an invalid canonical lease.") from exc
+    if (
+        record != result["record"]
+        or record.get("task_id") != task_id
+        or record.get("project_binding") != checked_binding
+        or result.get("task_id") != task_id
+        or result.get("project_binding") != checked_binding
+        or result.get("owner") != owner
+        or result.get("claim_id") != claim_id
+        or result.get("status") != record.get("status")
+        or result.get("lock_branch") != lease_namespace(task_id=task_id, binding=checked_binding)[0]
+        or result.get("verified") is not True
+        or not isinstance(result.get("lock_commit"), str)
+        or not SHA_RE.fullmatch(result["lock_commit"])
+    ):
+        raise HesabgarLeaseAdapterError("Shared transport result differs from the canonical Hesabgar lease.")
+    if operation in {"claim", "renew"} and (
+        record.get("status") != "active"
+        or result.get("base_sha") != record.get("base_sha")
+        or result.get("expires_at") != record.get("expires_at")
+    ):
+        raise HesabgarLeaseAdapterError("Claim/renew transport summary differs from the canonical active lease.")
+    if operation == "release" and record.get("status") != "released":
+        raise HesabgarLeaseAdapterError("Release transport did not return a released lease.")
+    return result
+
+
 def lease_namespace(*, task_id: str, binding: dict[str, Any]) -> tuple[str, str]:
     """Return deterministic project-isolated remote ref and record path."""
     if not isinstance(task_id, str) or not TASK_ID_RE.fullmatch(task_id):

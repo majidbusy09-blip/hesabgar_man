@@ -181,10 +181,8 @@ class HesabgarSessionDeliveryTests(unittest.TestCase):
             self.assertEqual(persist.call_args.kwargs["expected_head"], expected_state_head)
             self.assertTrue(persist.call_args.kwargs["push"])
 
-    def test_wrong_workflow_run_provenance_is_rejected_before_session(self):
+    def test_invalid_schema3_handoff_is_rejected_before_session(self):
         with self.assertRaises(HesabgarSessionDeliveryError):
-            # A blocked artifact never needs a workflow ID; a verified handoff
-            # with mismatched run provenance is covered by the full fixture above.
             prepare_and_persist_session(
                 project_root="/not-used", state_root="/not-used",
                 event={}, lease_artifact={"status": "verified", "handoff": {}},

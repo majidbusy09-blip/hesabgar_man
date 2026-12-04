@@ -7,11 +7,11 @@
 - Repository: `majidbusy09-blip/hesabgar_man`
 - Immutable GitHub repository ID: `1423683236`
 - Default branch: `main`
-- Current verified main baseline: `cbb94ce66e543b41e82c6e34f35a0875b99a8d77`
-- `pubspec.yaml` version: `1.0.9+10` (preserved; do not bump without explicit owner request)
+- Current verified main baseline: `b140ddc4e9117ab47efd358cda330fe100e85192`
+- `pubspec.yaml` version: `1.0.12+13` (preserved; do not bump without explicit owner request)
 - Package name: `hesabgar_man`
 - Dart SDK constraint: `>=3.0.0 <4.0.0`
-- CI Flutter toolchain: `3.27.4`
+- CI Flutter toolchain: `3.50.1`
 - Primary source directory: `lib/`
 - Automated tests: `test/`
 
@@ -52,3 +52,13 @@
 - Preserve existing data formats and local storage compatibility unless a migration is explicitly designed and tested.
 - Keep notification scheduling, notification payload routing and check identifiers deterministic.
 - Avoid changing unrelated screens or feature behavior while fixing a localized defect.
+
+
+## Live repository reconciliation — 2026-12-04
+- Current `main`: `5d19a5a234df0aee2208e333b604e5bfc7e79443`.
+- Current application-source baseline: `b140ddc4e9117ab47efd358cda330fe100e85192`; later commits through current main change task-intake workflow/configuration and project documentation, not application source.
+- Current app version: `1.0.12+13`; do not bump without an explicit product request.
+- Current Flutter validation/build toolchain on `main`: `3.50.1`.
+- Central JET AI manifest: project `hesabgar-man`, repository ID `1423683236`, lifecycle `registered`, `source_index.strategy=none`, manifest digest `61b32465f7c0c8d5eff28523bda66c217c2ef481936cc6188ab2820d8b91306e`.
+- Data-only central intake for temporary Issue #49 succeeded in run `47350333241`; identical replay succeeded in run `47350419883` and returned `already_ingested` without another inbox commit. Central record: `.agent/inbox/1423683236/49.json`, queue status `awaiting_activation`.
+- Intake proves trusted identity binding and durable data-only persistence only. It does not authorize project activation, lease acquisition, model invocation, source execution, patch application, or release.

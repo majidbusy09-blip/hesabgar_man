@@ -115,3 +115,13 @@
 - No app source/version/signing/release changes. Lifecycle remains `registered`; source-index strategy remains `none`.
 - External gate remains: configure target `JET_AI_CENTRAL_DISPATCH_TOKEN` with central `Contents: write` only, and central `JET_AI_CROSS_REPO_READ_TOKEN` with registered-target `Actions: read` + `Issues: read` only. Do not reuse credentials across repositories or share them in chat.
 - Runtime source-index provisioning, end-to-end multi-repository isolation, lease/handoff, and Android device acceptance remain pending.
+
+
+## 2026-12-04 — central data-only intake and idempotent replay verified
+- JET VPN Issue #178 initial intake run `47350326013` and identical replay run `47350413762` both succeeded; replay returned `already_ingested` without creating a second task-inbox commit.
+- Hesabgar Issue #49 initial intake run `47350333241` and identical replay run `47350419883` both succeeded; replay returned `already_ingested` without creating a second task-inbox commit.
+- Hesabgar canonical central record: `.agent/inbox/1423683236/49.json`; repository ID `1423683236`; project ID `hesabgar-man`; manifest digest `61b32465f7c0c8d5eff28523bda66c217c2ef481936cc6188ab2820d8b91306e`; queue status `awaiting_activation`.
+- Both projects remain `registered`. These tests prove only trusted data-only intake and idempotent persistence; no lease, model call, agent dispatch, source upload, source execution, patch application, activation, release, or deployment occurred.
+- The current main-branch caller uses `JET_AI_CONTROL_PLANE_WRITE_TOKEN` to check out the pinned private control plane and persist the central inbox record. Historical entries describing the earlier two-token dispatch route are superseded for this caller path.
+- Current app baseline: main `5d19a5a234df0aee2208e333b604e5bfc7e79443`; application source `b140ddc4e9117ab47efd358cda330fe100e85192`; version `1.0.12+13`; Flutter toolchain `3.50.1`.
+- Remaining: implement the project-bound Hesabgar lease/session adapter, connect controlled task-session persistence, complete two-project end-to-end isolation and workspace recovery, and perform manual Android-device acceptance.

@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 from jet_ai_control_plane.github_lease import lock_branch, make_lease
 from tools.hesabgar_jet_ai.session_delivery import (
-    HesabgarSessionDeliveryError, derive_source_paths, prepare_and_persist_session,
+    HesabgarSessionDeliveryError, _create_recovery_bundle, derive_source_paths, prepare_and_persist_session,
 )
 from tools.hesabgar_jet_ai.tests.test_lease_adapter import (
     DEFAULT_BRANCH, MANIFEST_SCHEMA_VERSION, PROJECT_ID, REPOSITORY_FULL_NAME,
@@ -51,6 +51,31 @@ class HesabgarSessionDeliveryTests(unittest.TestCase):
         self.assertFalse(result["state_persisted"])
         prepare.assert_not_called()
         persist.assert_not_called()
+
+    def test_unpushed_session_commit_is_preserved_as_verified_git_bundle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            state = root / "state"
+            state.mkdir()
+            git(state, "init", "-b", "task-inbox")
+            git(state, "config", "user.name", "Recovery Test")
+            git(state, "config", "user.email", "recovery@example.invalid")
+            (state / "README.md").write_text("base\\n", encoding="utf-8")
+            git(state, "add", ".")
+            git(state, "commit", "-m", "base")
+            expected = git(state, "rev-parse", "HEAD")
+            (state / "session.json").write_text("pending\\n", encoding="utf-8")
+            git(state, "add", ".")
+            git(state, "commit", "-m", "session state")
+            bundle = root / "recovery.bundle"
+            recovered = _create_recovery_bundle(state, expected, bundle)
+            self.assertEqual(recovered, str(bundle))
+            self.assertTrue(bundle.is_file())
+            verify = subprocess.run(
+                ["git", "bundle", "verify", str(bundle)], cwd=state,
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(verify.returncode, 0)
 
     def test_source_selection_uses_allow_exclude_and_protected_paths_at_pinned_revision(self):
         with tempfile.TemporaryDirectory() as tmp:

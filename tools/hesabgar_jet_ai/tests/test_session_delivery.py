@@ -210,6 +210,28 @@ class HesabgarSessionDeliveryTests(unittest.TestCase):
             self.assertEqual(persist.call_args.kwargs["expected_head"], expected_state_head)
             self.assertTrue(persist.call_args.kwargs["push"])
 
+            stale_manifest = copy.deepcopy(manifest_value)
+            stale_manifest["lifecycle"] = "registered"
+
+            def digest_by_lifecycle(item):
+                return binding()["manifest_sha256"] if item["lifecycle"] == "active" else "d" * 64
+
+            with (
+                patch(
+                    "tools.hesabgar_jet_ai.session_delivery.load_project_configuration",
+                    side_effect=[({"schema": 1}, [manifest_value]), ({"schema": 1}, [stale_manifest])],
+                ),
+                patch("tools.hesabgar_jet_ai.session_delivery.manifest_digest", side_effect=digest_by_lifecycle),
+                patch("tools.hesabgar_jet_ai.session_delivery.prepare_human_task_session") as stale_prepare,
+            ):
+                with self.assertRaisesRegex(HesabgarSessionDeliveryError, "registry snapshot is stale"):
+                    prepare_and_persist_session(
+                        project_root=project, state_root=state, central_code_root=central_code,
+                        event=event, lease_artifact=lease_artifact, expected_run_id=100,
+                        expected_run_attempt=1, now=NOW,
+                    )
+                stale_prepare.assert_not_called()
+
     def test_invalid_schema3_handoff_is_rejected_before_session(self):
         with self.assertRaises(HesabgarSessionDeliveryError):
             prepare_and_persist_session(

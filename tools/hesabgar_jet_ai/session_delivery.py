@@ -195,6 +195,7 @@ def prepare_and_persist_session(
     *,
     project_root: str | Path,
     state_root: str | Path,
+    central_code_root: str | Path | None = None,
     event: dict[str, Any],
     lease_artifact: dict[str, Any],
     expected_run_id: int,
@@ -264,6 +265,22 @@ def prepare_and_persist_session(
         raise HesabgarSessionDeliveryError("Workflow event has no trusted Hesabgar repository metadata.")
 
     schema, manifests = load_project_configuration(state)
+    if central_code_root is None:
+        raise HesabgarSessionDeliveryError("Pinned central code checkout is required for state freshness validation.")
+    code_root = Path(central_code_root)
+    if code_root.is_symlink() or not code_root.is_dir():
+        raise HesabgarSessionDeliveryError("Pinned central code checkout is missing or unsafe.")
+    code_schema, code_manifests = load_project_configuration(code_root)
+    state_digests = {
+        item.get("project_id"): manifest_digest(item) for item in manifests
+    }
+    code_digests = {
+        item.get("project_id"): manifest_digest(item) for item in code_manifests
+    }
+    if schema != code_schema or state_digests != code_digests:
+        raise HesabgarSessionDeliveryError(
+            "Central task-inbox registry snapshot is stale relative to the pinned central code checkout."
+        )
     matches = [item for item in manifests if item.get("project_id") == PROJECT_ID]
     if len(matches) != 1:
         raise HesabgarSessionDeliveryError("Central state checkout must contain one Hesabgar manifest.")
@@ -371,6 +388,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project-root", required=True)
     parser.add_argument("--state-root", required=True)
+    parser.add_argument("--central-code-root", required=True)
     parser.add_argument("--event-file", required=True)
     parser.add_argument("--lease-artifact", required=True)
     parser.add_argument("--output", required=True)
@@ -384,6 +402,7 @@ def main(argv: list[str] | None = None) -> int:
         now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
         result = prepare_and_persist_session(
             project_root=args.project_root, state_root=args.state_root,
+            central_code_root=args.central_code_root,
             event=event, lease_artifact=artifact,
             expected_run_id=args.run_id, expected_run_attempt=args.run_attempt, now=now,
             recovery_bundle_path=args.recovery_bundle,

@@ -1,14 +1,16 @@
 # Next Steps — حسابگر من
 
-## Priority 1 — finish multi-project onboarding gates
-1. Central PRs #138/#141/#142/#144 and target PRs #22/#28 are merged. The corrected pinned caller passed its live read-only retest, but central dispatch remains skipped because the secrets are absent. Configure two separate fine-grained token secrets (target `JET_AI_CENTRAL_DISPATCH_TOKEN`: central `Contents: write` only; central `JET_AI_CROSS_REPO_READ_TOKEN`: registered targets' `Actions: read` + `Issues: read` only), rerun a live Issue test, and confirm the central `task-inbox` branch contains exactly one record; repeat the event to prove idempotence. Keep Hesabgar registered; no lease or implementation dispatch.
-2. Complete the central orchestrator integration so project-bound semantic indexes are generated or retrieved automatically for a pinned project/revision, then freshness- and identity-verified before use.
-3. Namespace/cache isolation across the actual JET VPN and Hesabgar manifests is covered by central PR #128. Complete the stronger end-to-end test across two checked-out repositories, including task records, context cache, indexes, impact reports, branch/lease identifiers, and distinct toolchain execution.
-4. Complete automatic source-index artifact provisioning/retrieval and freshness checks for a pinned project revision. Do not change Hesabgar `source_index.strategy=none` until this works at runtime.
-5. Complete the reusable cross-repository lease/handoff path with separate target-repository and trusted-control-plane checkouts; keep registered projects blocked from lease claims and implementation.
-6. Keep the Hesabgar manifest at `lifecycle=registered` until runtime provisioning, end-to-end isolation, and all onboarding gates are independently verified.
-7. Complete manual Android installation and device acceptance. Record device model, Android version, build identifier, and actual pass/fail observations.
-8. Keep app version `1.0.9+10`; do not modify signing, publish a GitHub Release, or upload to a store without separate explicit owner authorization.
+## Priority 1 — complete multi-project delivery integration
+1. **Data-only intake is implemented and verified.** JET VPN Issue #178 initial/replay runs `47350326013` / `47350413762`; Hesabgar Issue #49 initial/replay runs `47350333241` / `47350419883`. Both projects have exactly one canonical central inbox record, and identical replay returns `already_ingested` without another commit. Do not repeat these tests unless source SHA or evidence changes.
+2. Implement and fixture-test a Hesabgar project-bound lease/session adapter. Bind every record to project ID `hesabgar-man`, repository ID `1423683236`, the current manifest digest, exact task ID, and exact pinned base SHA. Preserve the original canonical lease record, including `claimed_at`; use atomic GitHub ref compare-and-swap. No real lease claim while lifecycle remains `registered`.
+3. Integrate central `task_session` and `session_state_persistence` into controlled caller workflows only after adapter fixtures pass. Integrate JET VPN and Hesabgar in separate reviewed PRs. Preserve per-Issue serialization, exact-head checks, fast-forward-only persistence, and explicit approval boundaries.
+4. Complete runtime source-index artifact provisioning/retrieval and freshness enforcement. Keep `source_index.strategy=none` until this is proven against the exact pinned project revision.
+5. Prove full end-to-end isolation across both repositories: project/repository IDs, manifests, context, caches, indexes, leases, artifacts, audit records, and distinct toolchains.
+6. Complete safe candidate-workspace recovery. Resume only clean branches at the exact lease base; refuse dirty or advanced work without overwriting it.
+7. Complete patch intake → explicit approval → project-specific exact-head verification → reviewable PR → audit/memory closure. No implicit patch application or merge.
+8. Keep both projects `registered` until readiness evidence is complete and activation is separately reviewed. Do not invoke a model API, change signing, publish a release, or deploy as part of these steps.
+9. Complete manual Android installation and device acceptance. Record device model, Android version, build identifier, and actual pass/fail observations.
+10. Preserve app version `1.0.12+13`; no version increment, signing change, GitHub Release, or store upload without a separate explicit owner decision.
 
 ## Priority 2 — calculator correctness
 1. Add focused regression coverage for inverse-trigonometric functions and DEG/RAD round trips, including `sin(asin(0.5))`.

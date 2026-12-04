@@ -1,0 +1,84 @@
+"""Issue-comment lease entry-point tests; all transport calls are mocked."""
+from __future__ import annotations
+import unittest
+from unittest.mock import patch
+from tools.hesabgar_jet_ai.github_issue_lease_command import HesabgarIssueLeaseError, build_issue_lease_artifact
+from tools.hesabgar_jet_ai.tests.test_lease_adapter import BASE, NOW, binding, lease_result, manifest, task, REPOSITORY_FULL_NAME
+
+def event(body="/jet-agent claim grok aaaaaaaaaaaaaaaa"):
+    return {
+        "action": "created",
+        "repository": {"id": 1423683236, "full_name": REPOSITORY_FULL_NAME,
+                       "html_url": "https://github.com/" + REPOSITORY_FULL_NAME, "default_branch": "main"},
+        "issue": {"number": 81, "state": "open", "pull_request": None, "title": "Hesabgar task",
+                  "html_url": "https://github.com/" + REPOSITORY_FULL_NAME + "/issues/81",
+                  "labels": [{"name": "agent-task"}], "body": "<schema-2-task-fixture>"},
+        "comment": {"body": body, "author_association": "OWNER", "user": {"login": "owner"}},
+    }
+
+class HesabgarIssueLeaseCommandTests(unittest.TestCase):
+    def test_registered_manifest_returns_blocked_without_calling_transport(self):
+        with (
+            patch("tools.hesabgar_jet_ai.github_issue_lease_command.validate_issue_body", return_value=task()),
+            patch("tools.hesabgar_jet_ai.github_issue_lease_command.resolve_hesabgar_context", return_value=(manifest("registered"), binding())),
+            patch("tools.hesabgar_jet_ai.github_issue_lease_command.execute_lease_operation") as execute,
+            patch("tools.hesabgar_jet_ai.github_issue_lease_command.build_issue_lease_request") as build_request,
+        ):
+            result = build_issue_lease_artifact(event(), central_root="/trusted/central",
+                                                token="test-token", base_sha=BASE, now=NOW)
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["reason"], "project_not_active")
+        self.assertFalse(result["lease_claimed"])
+        self.assertFalse(result["model_called"])
+        self.assertFalse(result["source_executed"])
+        execute.assert_not_called()
+        build_request.assert_not_called()
+
+    def test_active_grok_claim_builds_schema3_handoff(self):
+        request = {"repository": REPOSITORY_FULL_NAME, "task_id": task()["task_id"],
+                   "project_binding": binding(),
+                   "command": {"operation": "claim", "owner": "grok", "claim_id": "a" * 16,
+                               "duration_minutes": 60}}
+        result = lease_result()
+        result["owner"] = "grok"
+        result["record"]["owner"] = "grok"
+        handoff = {"handoff_schema": 3, "task": task(), "lease": {"record": result["record"]}}
+        with (
+            patch("tools.hesabgar_jet_ai.github_issue_lease_command.validate_issue_body", return_value=task()),
+            patch("tools.hesabgar_jet_ai.github_issue_lease_command.resolve_hesabgar_context", return_value=(manifest("active"), binding())),
+            patch("tools.hesabgar_jet_ai.github_issue_lease_command.build_issue_lease_request", return_value=request),
+            patch("tools.hesabgar_jet_ai.github_issue_lease_command.execute_lease_operation", return_value=result) as execute,
+            patch("tools.hesabgar_jet_ai.github_issue_lease_command.build_schema3_handoff", return_value=handoff) as build_handoff,
+        ):
+            artifact = build_issue_lease_artifact(event(), central_root="/trusted/central",
+                                                  token="test-token", base_sha=BASE, now=NOW)
+        self.assertEqual(artifact["status"], "verified")
+        self.assertEqual(artifact["handoff"], handoff)
+        self.assertTrue(artifact["lease_claimed"])
+        self.assertEqual(execute.call_args.kwargs["owner"], "grok")
+        self.assertEqual(execute.call_args.kwargs["base_sha"], BASE)
+        self.assertEqual(build_handoff.call_args.kwargs["lease_result"], result)
+
+    def test_other_repository_is_rejected_before_registry_or_transport(self):
+        payload = event()
+        payload["repository"]["full_name"] = "someone/else"
+        with self.assertRaises(HesabgarIssueLeaseError):
+            build_issue_lease_artifact(payload, central_root="/trusted/central",
+                                       token="test-token", base_sha=BASE, now=NOW)
+
+    def test_untrusted_comment_author_is_rejected(self):
+        payload = event()
+        payload["comment"]["author_association"] = "NONE"
+        with self.assertRaises(HesabgarIssueLeaseError):
+            build_issue_lease_artifact(payload, central_root="/trusted/central",
+                                       token="test-token", base_sha=BASE, now=NOW)
+
+    def test_pull_request_comment_is_rejected(self):
+        payload = event()
+        payload["issue"]["pull_request"] = {"url": "https://api.github.com/pulls/1"}
+        with self.assertRaises(HesabgarIssueLeaseError):
+            build_issue_lease_artifact(payload, central_root="/trusted/central",
+                                       token="test-token", base_sha=BASE, now=NOW)
+
+if __name__ == "__main__":
+    unittest.main()

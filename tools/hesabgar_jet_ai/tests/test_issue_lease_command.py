@@ -24,7 +24,7 @@ class HesabgarIssueLeaseCommandTests(unittest.TestCase):
             patch("tools.hesabgar_jet_ai.github_issue_lease_command.execute_lease_operation") as execute,
             patch("tools.hesabgar_jet_ai.github_issue_lease_command.build_issue_lease_request") as build_request,
         ):
-            result = build_issue_lease_artifact(event(), central_root="/trusted/central",
+            result = build_issue_lease_artifact(event(), central_root="/trusted/central", state_root="/trusted/state",
                                                 token="test-token", base_sha=BASE, now=NOW)
         self.assertEqual(result["status"], "blocked")
         self.assertEqual(result["reason"], "project_not_active")
@@ -53,7 +53,7 @@ class HesabgarIssueLeaseCommandTests(unittest.TestCase):
             patch("tools.hesabgar_jet_ai.github_issue_lease_command.build_schema3_handoff", return_value=handoff) as build_handoff,
         ):
             artifact = build_issue_lease_artifact(
-                event(), central_root="/trusted/central", token="test-token",
+                event(), central_root="/trusted/central", state_root="/trusted/state", token="test-token",
                 base_sha=BASE, now=NOW, run_id=100, run_attempt=1,
             )
         self.assertEqual(artifact["status"], "verified")
@@ -109,7 +109,7 @@ class HesabgarIssueLeaseCommandTests(unittest.TestCase):
         payload = event()
         payload["repository"]["full_name"] = "someone/else"
         with self.assertRaises(HesabgarIssueLeaseError):
-            build_issue_lease_artifact(payload, central_root="/trusted/central",
+            build_issue_lease_artifact(payload, central_root="/trusted/central", state_root="/trusted/state",
                                        token="test-token", base_sha=BASE, now=NOW)
 
     def test_untrusted_comment_author_is_rejected(self):

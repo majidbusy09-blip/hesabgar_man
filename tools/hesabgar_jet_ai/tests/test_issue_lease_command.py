@@ -123,7 +123,7 @@ class HesabgarIssueLeaseCommandTests(unittest.TestCase):
         payload = event()
         payload["issue"]["pull_request"] = {"url": "https://api.github.com/pulls/1"}
         with self.assertRaises(HesabgarIssueLeaseError):
-            build_issue_lease_artifact(payload, central_root="/trusted/central",
+            build_issue_lease_artifact(payload, central_root="/trusted/central", state_root="/trusted/state",
                                        token="test-token", base_sha=BASE, now=NOW)
 
 if __name__ == "__main__":

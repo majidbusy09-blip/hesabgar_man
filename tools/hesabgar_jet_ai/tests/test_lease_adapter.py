@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import os
 import unittest
 from unittest.mock import patch
 
@@ -116,6 +117,18 @@ class HesabgarBindingTests(unittest.TestCase):
                 task=task(),
                 repository_metadata={"id": 999, "full_name": REPOSITORY_FULL_NAME},
             )
+
+    def test_real_pinned_central_manifest_resolves(self):
+        central_root = os.environ.get("JET_AI_CENTRAL_ROOT")
+        if not central_root:
+            self.skipTest("Set JET_AI_CENTRAL_ROOT to run the central-registry integration fixture.")
+        resolved_manifest, resolved_binding = resolve_hesabgar_context(
+            central_root=central_root,
+            task=task(),
+            repository_metadata={"id": 1423683236, "full_name": REPOSITORY_FULL_NAME},
+        )
+        self.assertEqual(resolved_manifest["lifecycle"], "registered")
+        self.assertEqual(resolved_binding, binding())
 
     def test_cross_project_binding_is_rejected(self):
         wrong = binding()

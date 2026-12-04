@@ -91,3 +91,16 @@
 - The central record confirms `lease_claimed=false`, `agent_dispatched=false`, `model_called=false`, `source_uploaded=false`, and `implementation_eligible=false`.
 - Remaining integration gap: Hesabgar has no project-bound lease/session adapter or caller path to central `task_session` / `session_state_persistence`. The central lease contract now accepts `chatgpt`, `grok`, and `human`; JET VPN canonical lease handoff is implemented and verified. Build the equivalent Hesabgar adapter in a separate reviewed PR.
 - Keep lifecycle `registered`, `source_index.strategy=none`, version `1.0.12+13`, signing and release workflows unchanged. Manual Android device acceptance remains outstanding.
+
+
+## Latest adapter/transport checkpoint — 2026-12-04
+
+- Current `main`: `ac17572a10d0ffb2ddca7774fda75dffabace693`. Application source remains unchanged at `b140ddc4e9117ab47efd358cda330fe100e85192`; app version remains `1.0.12+13`; Flutter toolchain remains `3.50.1`.
+- Hesabgar PR [#51](https://github.com/majidbusy09-blip/hesabgar_man/pull/51) added the project-bound contract adapter and 14 tests; merged as `2390967302055b87d06efd8244294f7017926905`.
+- Control-plane PR [#35](https://github.com/majidbusy09-blip/project-control-plane/pull/35) aligned shared transport with ChatGPT/Grok/human ownership and schema-3 `record`; merged as `4cf3ba21d171b1efb0146011f6bb11aaf29d2704`. Exact-head and post-merge control-plane validation each passed all 300 tests (runs `47417017013` and `47417104339`).
+- Hesabgar PR [#52](https://github.com/majidbusy09-blip/hesabgar_man/pull/52) added a guarded wrapper from the project adapter to the shared transport; merged as `d609bc63b1ec588df6e6fd08fc4545f6760540d3`. Exact-head run `47417338410` passed 18 adapter tests; post-merge run `47417404855` passed.
+- Hesabgar PR [#53](https://github.com/majidbusy09-blip/hesabgar_man/pull/53) added a real local bare-Git-remote integration fixture through the adapter and shared transport; merged as `ac17572a10d0ffb2ddca7774fda75dffabace693`. Exact-head run [47417699855](https://github.com/majidbusy09-blip/hesabgar_man/actions/runs/47417699855) passed all 19 tests. Post-merge adapter run [47417755748](https://github.com/majidbusy09-blip/hesabgar_man/actions/runs/47417755748) passed.
+- The local bare-remote fixture verified a project-isolated Hesabgar lock ref and record path, Grok owner, pinned base SHA, immutable project binding, remote commit, and original `claimed_at`. It did not contact GitHub or claim a real lease.
+- **Remaining integration gap:** no Hesabgar issue-comment lease workflow yet; no connected central `task_session` or `session_state_persistence` caller workflow; no end-to-end inbox-to-PR acceptance. The adapter refuses all lease operations while the trusted manifest lifecycle is `registered`.
+- Build workflow run `47416505505` was cancelled during later pushes; no app source was changed by these tooling PRs. Subsequent APK/AAB build run `47417755751` was pending at the time of this checkpoint; do not treat it as a passed build.
+- Keep lifecycle `registered`, `source_index.strategy=none`, app version, signing, and release workflow unchanged. No real lease, model call, source execution, patch application, release, or deployment occurred.

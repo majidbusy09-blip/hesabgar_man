@@ -167,6 +167,30 @@ def _read_inbox_session(state_root: Path, *, binding: dict[str, Any], issue_numb
     raise HesabgarSessionDeliveryError("Inbox task is not in an eligible claim or resume state.")
 
 
+def _create_recovery_bundle(state_root: Path, expected_head: str, bundle_path: str | Path) -> str | None:
+    """Preserve a local state commit if a fast-forward push was refused."""
+    local_head = _git(state_root, "rev-parse", "HEAD")
+    if local_head == expected_head:
+        return None
+    if not SHA_RE.fullmatch(expected_head) or not SHA_RE.fullmatch(local_head):
+        raise HesabgarSessionDeliveryError("Cannot bundle an unverified local state commit.")
+    target = Path(bundle_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    created = subprocess.run(
+        ["git", "bundle", "create", str(target), expected_head + ".." + local_head],
+        cwd=state_root, text=True, capture_output=True, check=False, shell=False,
+    )
+    if created.returncode:
+        raise HesabgarSessionDeliveryError("Could not preserve the unpushed central state commit as a recovery bundle.")
+    verified = subprocess.run(
+        ["git", "bundle", "verify", str(target)],
+        cwd=state_root, text=True, capture_output=True, check=False, shell=False,
+    )
+    if verified.returncode:
+        raise HesabgarSessionDeliveryError("The central state recovery bundle failed verification.")
+    return str(target)
+
+
 def prepare_and_persist_session(
     *,
     project_root: str | Path,
@@ -176,6 +200,7 @@ def prepare_and_persist_session(
     expected_run_id: int,
     expected_run_attempt: int,
     now: str,
+    recovery_bundle_path: str | Path | None = None,
 ) -> dict[str, Any]:
     if lease_artifact.get("status") == "blocked":
         return {
@@ -291,19 +316,36 @@ def prepare_and_persist_session(
         previous_audit_ref=previous_audit_ref,
         now=now,
     )
-    persistence = persist_task_session_state(
-        state_root=state,
-        expected_head=expected_state_head,
-        repository_id=REPOSITORY_ID,
-        issue_number=issue["number"],
-        project_id=PROJECT_ID,
-        manifest_sha256=binding["manifest_sha256"],
-        source_revision=base_sha,
-        task_id=task["task_id"],
-        handoff_ref=session["handoff_ref"],
-        audit_ref=session["audit_ref"],
-        push=True,
-    )
+    try:
+        persistence = persist_task_session_state(
+            state_root=state,
+            expected_head=expected_state_head,
+            repository_id=REPOSITORY_ID,
+            issue_number=issue["number"],
+            project_id=PROJECT_ID,
+            manifest_sha256=binding["manifest_sha256"],
+            source_revision=base_sha,
+            task_id=task["task_id"],
+            handoff_ref=session["handoff_ref"],
+            audit_ref=session["audit_ref"],
+            push=True,
+        )
+    except SessionPersistenceError as exc:
+        bundle = None
+        if recovery_bundle_path is not None:
+            bundle = _create_recovery_bundle(state, expected_state_head, recovery_bundle_path)
+        return {
+            "status": "persistence_failed",
+            "project_id": PROJECT_ID,
+            "repository_id": REPOSITORY_ID,
+            "task_id": task["task_id"],
+            "issue_number": issue["number"],
+            "error": str(exc),
+            "local_state_commit": _git(state, "rev-parse", "HEAD"),
+            "recovery_bundle": bundle,
+            "code_executed": False,
+            "patch_applied": False,
+        }
     return {
         "status": "human_session_prepared",
         "project_id": PROJECT_ID,
@@ -334,6 +376,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", required=True)
     parser.add_argument("--run-id", required=True, type=int)
     parser.add_argument("--run-attempt", required=True, type=int)
+    parser.add_argument("--recovery-bundle")
     args = parser.parse_args(argv)
     try:
         event = json.loads(Path(args.event_file).read_text(encoding="utf-8"))
@@ -343,6 +386,7 @@ def main(argv: list[str] | None = None) -> int:
             project_root=args.project_root, state_root=args.state_root,
             event=event, lease_artifact=artifact,
             expected_run_id=args.run_id, expected_run_attempt=args.run_attempt, now=now,
+            recovery_bundle_path=args.recovery_bundle,
         )
         target = Path(args.output)
         target.parent.mkdir(parents=True, exist_ok=True)

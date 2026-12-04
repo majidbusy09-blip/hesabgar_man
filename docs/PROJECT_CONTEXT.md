@@ -7,7 +7,7 @@
 - Repository: `majidbusy09-blip/hesabgar_man`
 - Immutable GitHub repository ID: `1423683236`
 - Default branch: `main`
-- Current verified main baseline: `8813839384669391cd8b63bd69ffb0a4c3afbb66` (latest session workflow/test integration commit)
+- Current verified main baseline: `d4aeccf8a84c5cb6f2505d61002db28a489bd441` (latest session workflow/test integration commit)
 - Application-source baseline: `b140ddc4e9117ab47efd358cda330fe100e85192` (unchanged by later JET AI tooling commits)
 - `pubspec.yaml` version: `1.0.12+13` (preserved; do not bump without explicit owner request)
 - Package name: `hesabgar_man`
@@ -80,3 +80,7 @@
 - The state checkout's schema and full manifest digest set must match the pinned central-code checkout. Stale state snapshots fail closed. If a local state commit is created but its push is refused, a verified Git bundle is uploaded for manual recovery.
 - The workflow does not call ChatGPT/Grok APIs, execute application source, apply patches, merge PRs, release, or deploy. Human-operated ChatGPT/Grok work remains separate from GitHub task/session preparation.
 - The project remains `registered` pending a separate readiness/activation approval. App source baseline `b140ddc4e9117ab47efd358cda330fe100e85192`; version `1.0.12+13`; Flutter `3.50.1`.
+
+
+## Main SHA correction — 2026-12-04
+The docs-only PR #62 itself advanced Hesabgar main to `d4aeccf8a84c5cb6f2505d61002db28a489bd441`. Application-source baseline remains `b140ddc4e9117ab47efd358cda330fe100e85192`; app version remains `1.0.12+13`.

@@ -1,0 +1,235 @@
+"""Fixture tests for the Hesabgar project-bound lease adapter."""
+from __future__ import annotations
+
+import copy
+import os
+import unittest
+from unittest.mock import patch
+
+from tools.hesabgar_jet_ai.lease_adapter import (
+    DEFAULT_BRANCH,
+    MANIFEST_SHA256,
+    MANIFEST_SCHEMA_VERSION,
+    PROJECT_ID,
+    REPOSITORY_FULL_NAME,
+    REPOSITORY_ID,
+    HesabgarLeaseAdapterError,
+    authorize_lease_operation,
+    build_schema3_handoff,
+    lease_namespace,
+    resolve_hesabgar_context,
+    validate_lease_binding,
+)
+
+BASE = "a" * 40
+LOCK = "b" * 40
+NOW = "2026-12-04T12:00:00Z"
+CLAIMED = "2026-12-04T11:00:00Z"
+EXPIRES = "2026-12-04T13:00:00Z"
+
+
+def binding():
+    return {
+        "project_id": PROJECT_ID,
+        "repository_id": REPOSITORY_ID,
+        "repository_full_name": REPOSITORY_FULL_NAME,
+        "default_branch": DEFAULT_BRANCH,
+        "manifest_schema_version": MANIFEST_SCHEMA_VERSION,
+        "manifest_sha256": MANIFEST_SHA256,
+    }
+
+
+def manifest(lifecycle="active"):
+    return {
+        "schema_version": MANIFEST_SCHEMA_VERSION,
+        "project_id": PROJECT_ID,
+        "repository": {
+            "repository_id": REPOSITORY_ID,
+            "full_name": REPOSITORY_FULL_NAME,
+            "default_branch": DEFAULT_BRANCH,
+        },
+        "lifecycle": lifecycle,
+        "operational_constraints": {
+            "maximum_task_risk": "medium",
+            "untrusted_code_execution": False,
+            "paid_model_api": False,
+        },
+    }
+
+
+def task():
+    return {
+        "schema_version": 2,
+        "task_id": "hesabgar-test-task",
+        "project_binding": binding(),
+        "goal": "Fixture-only adapter contract test",
+    }
+
+
+def lease_result():
+    record = {
+        "schema_version": 2,
+        "task_id": task()["task_id"],
+        "owner": "chatgpt",
+        "claim_id": "a" * 16,
+        "status": "active",
+        "claimed_at": CLAIMED,
+        "expires_at": EXPIRES,
+        "base_sha": BASE,
+        "project_binding": binding(),
+    }
+    return {
+        "task_id": record["task_id"],
+        "owner": record["owner"],
+        "claim_id": record["claim_id"],
+        "status": record["status"],
+        "base_sha": record["base_sha"],
+        "expires_at": record["expires_at"],
+        "record": record,
+        "lock_branch": "agent-locks/projects/hesabgar-man/1423683236/hesabgar-test-task",
+        "lock_commit": LOCK,
+        "verified": True,
+        "project_binding": binding(),
+    }
+
+
+class HesabgarBindingTests(unittest.TestCase):
+    def test_trusted_central_binding_resolves_exact_hesabgar_manifest(self):
+        trusted = manifest("registered")
+        with (
+            patch("tools.hesabgar_jet_ai.lease_adapter.load_project_configuration",
+                  return_value=({"schema": 1}, [trusted])),
+            patch("tools.hesabgar_jet_ai.lease_adapter.validate_task_project_binding",
+                  return_value=binding()),
+        ):
+            resolved_manifest, resolved_binding = resolve_hesabgar_context(
+                central_root="/trusted/central",
+                task=task(),
+                repository_metadata={
+                "id": 1423683236,
+                "full_name": REPOSITORY_FULL_NAME,
+                "html_url": "https://github.com/" + REPOSITORY_FULL_NAME,
+                "default_branch": DEFAULT_BRANCH,
+            },
+            )
+        self.assertEqual(resolved_manifest, trusted)
+        self.assertEqual(resolved_binding, binding())
+
+    def test_repository_id_mismatch_is_rejected(self):
+        with self.assertRaises(HesabgarLeaseAdapterError):
+            resolve_hesabgar_context(
+                central_root="/trusted/central",
+                task=task(),
+                repository_metadata={"id": 999, "full_name": REPOSITORY_FULL_NAME},
+            )
+
+    def test_real_pinned_central_manifest_resolves(self):
+        central_root = os.environ.get("JET_AI_CENTRAL_ROOT")
+        if not central_root:
+            self.skipTest("Set JET_AI_CENTRAL_ROOT to run the central-registry integration fixture.")
+        resolved_manifest, resolved_binding = resolve_hesabgar_context(
+            central_root=central_root,
+            task=task(),
+            repository_metadata={
+                "id": 1423683236,
+                "full_name": REPOSITORY_FULL_NAME,
+                "html_url": "https://github.com/" + REPOSITORY_FULL_NAME,
+                "default_branch": DEFAULT_BRANCH,
+            },
+        )
+        self.assertEqual(resolved_manifest["lifecycle"], "registered")
+        self.assertEqual(resolved_binding, binding())
+
+    def test_cross_project_binding_is_rejected(self):
+        wrong = binding()
+        wrong["project_id"] = "jet-vpn"
+        with self.assertRaises(HesabgarLeaseAdapterError):
+            validate_lease_binding(wrong)
+
+    def test_stale_manifest_digest_is_rejected(self):
+        wrong = binding()
+        wrong["manifest_sha256"] = "0" * 64
+        with self.assertRaises(HesabgarLeaseAdapterError):
+            validate_lease_binding(wrong)
+
+    def test_lease_namespace_is_project_and_repository_scoped(self):
+        branch, path = lease_namespace(task_id=task()["task_id"], binding=binding())
+        self.assertEqual(
+            branch,
+            "agent-locks/projects/hesabgar-man/1423683236/hesabgar-test-task",
+        )
+        self.assertEqual(
+            path,
+            ".agent-locks/projects/hesabgar-man/1423683236/hesabgar-test-task.json",
+        )
+
+    def test_registered_project_cannot_claim_or_renew_a_lease(self):
+        with self.assertRaisesRegex(HesabgarLeaseAdapterError, "registered, not active"):
+            authorize_lease_operation(
+                manifest=manifest("registered"), binding=binding(), operation="claim"
+            )
+
+    def test_active_project_can_pass_the_lifecycle_gate(self):
+        authorize_lease_operation(
+            manifest=manifest("active"), binding=binding(), operation="claim"
+        )
+
+    def test_handoff_preserves_original_claimed_at_exactly(self):
+        result = lease_result()
+        handoff = build_schema3_handoff(
+            task=task(), binding=binding(), operation="claim",
+            lease_result=result, manifest=manifest("active"), now=NOW,
+        )
+        self.assertEqual(handoff["lease"]["record"]["claimed_at"], CLAIMED)
+        self.assertEqual(handoff["lease"]["record"], result["record"])
+
+    def test_missing_claimed_at_is_rejected(self):
+        result = lease_result()
+        del result["record"]["claimed_at"]
+        with self.assertRaises(HesabgarLeaseAdapterError):
+            build_schema3_handoff(
+                task=task(), binding=binding(), operation="claim",
+                lease_result=result, manifest=manifest("active"), now=NOW,
+            )
+
+    def test_cross_project_lease_record_is_rejected(self):
+        result = lease_result()
+        result["record"]["project_binding"]["project_id"] = "jet-vpn"
+        result["project_binding"]["project_id"] = "jet-vpn"
+        with self.assertRaises(HesabgarLeaseAdapterError):
+            build_schema3_handoff(
+                task=task(), binding=binding(), operation="claim",
+                lease_result=result, manifest=manifest("active"), now=NOW,
+            )
+
+    def test_flattened_summary_mismatch_is_rejected(self):
+        result = lease_result()
+        result["base_sha"] = "c" * 40
+        with self.assertRaises(HesabgarLeaseAdapterError):
+            build_schema3_handoff(
+                task=task(), binding=binding(), operation="claim",
+                lease_result=result, manifest=manifest("active"), now=NOW,
+            )
+
+    def test_expired_lease_is_rejected(self):
+        result = lease_result()
+        result["record"]["expires_at"] = "2026-12-04T11:59:00Z"
+        result["expires_at"] = "2026-12-04T11:59:00Z"
+        with self.assertRaises(HesabgarLeaseAdapterError):
+            build_schema3_handoff(
+                task=task(), binding=binding(), operation="claim",
+                lease_result=result, manifest=manifest("active"), now=NOW,
+            )
+
+    def test_task_project_binding_mismatch_is_rejected(self):
+        changed = copy.deepcopy(task())
+        changed["project_binding"]["repository_id"] = "1349356614"
+        with self.assertRaises(HesabgarLeaseAdapterError):
+            build_schema3_handoff(
+                task=changed, binding=binding(), operation="claim",
+                lease_result=lease_result(), manifest=manifest("active"), now=NOW,
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

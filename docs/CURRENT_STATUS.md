@@ -123,3 +123,12 @@
 ## Android build runner note — 2026-12-04
 - Main after docs reconciliation PR #62 is `d4aeccf8a84c5cb6f2505d61002db28a489bd441`; app source remains unchanged at `b140ddc4e9117ab47efd358cda330fe100e85192`.
 - Build run [47422206105](https://github.com/majidbusy09-blip/hesabgar_man/actions/runs/47422206105) failed while preparing Android NDK `28.2.13676358`: SDK Manager reported an unreadable ZIP/SeekableByteChannel error during download/unzip. This is a runner SDK package acquisition failure, not an application compile diagnostic. The failed job was re-queued for retry; do not mark build validation passed until the retry completes.
+
+
+## Pre-lease inbox and registry guard — 2026-12-04
+- Hesabgar PR [#66](https://github.com/majidbusy09-blip/hesabgar_man/pull/66) merged as `6fdeeac995094a2c53c868b76ee6ef96be8d9df4`.
+- The Issue-comment lease command now validates the central `task-inbox` checkout's schema and complete manifest digest set against pinned central code **before** any lease mutation. It also requires the exact canonical inbox record to match repository/project/manifest/task/Issue identity, `implementation_eligible=true`, and an eligible queue/session state.
+- These checks occur before the shared GitHub-ref transport, preventing a missing, stale, cross-project, or ineligible inbox record from leaving an orphaned real lease. Exact-head adapter run [47424170340](https://github.com/majidbusy09-blip/hesabgar_man/actions/runs/47424170340) passed all 33 tests.
+- Current Hesabgar main: `6fdeeac995094a2c53c868b76ee6ef96be8d9df4`; application source remains `b140ddc4e9117ab47efd358cda330fe100e85192`; version `1.0.12+13`; Flutter `3.50.1`.
+- Latest APK/AAB workflow run [47424246306](https://github.com/majidbusy09-blip/hesabgar_man/actions/runs/47424246306) is pending. Earlier run [47422206105](https://github.com/majidbusy09-blip/hesabgar_man/actions/runs/47422206105) hit an Android NDK ZIP acquisition/unzip error; do not mark build validation passed until the latest run completes.
+- Lifecycle remains `registered`; no real lease or active session was created. No model call, source execution, patch application, release, or deployment occurred.

@@ -116,7 +116,7 @@ class HesabgarIssueLeaseCommandTests(unittest.TestCase):
         payload = event()
         payload["comment"]["author_association"] = "NONE"
         with self.assertRaises(HesabgarIssueLeaseError):
-            build_issue_lease_artifact(payload, central_root="/trusted/central",
+            build_issue_lease_artifact(payload, central_root="/trusted/central", state_root="/trusted/state",
                                        token="test-token", base_sha=BASE, now=NOW)
 
     def test_pull_request_comment_is_rejected(self):

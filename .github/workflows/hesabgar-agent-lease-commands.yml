@@ -87,6 +87,7 @@ jobs:
           --output "$RUNNER_TEMP/hesabgar-session.json"
           --run-id "${{ github.run_id }}"
           --run-attempt "${{ github.run_attempt }}"
+          --recovery-bundle "$RUNNER_TEMP/hesabgar-state-recovery.bundle"
 
       - name: Upload durable human-session context
         if: steps.session.outcome == 'success'
@@ -95,6 +96,15 @@ jobs:
           name: hesabgar-session-${{ github.event.issue.number }}-${{ github.run_id }}
           path: ${{ runner.temp }}/hesabgar-session.json
           if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload unpushed central state recovery bundle
+        if: steps.session.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hesabgar-state-recovery-${{ github.event.issue.number }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/hesabgar-state-recovery.bundle
+          if-no-files-found: ignore
           retention-days: 14
 
       - name: Upload lease result and handoff artifact
@@ -112,6 +122,7 @@ jobs:
         env:
           RESULT_FILE: ${{ runner.temp }}/hesabgar-lease-result.json
           SESSION_FILE: ${{ runner.temp }}/hesabgar-session.json
+          SESSION_OUTCOME: ${{ steps.session.outcome }}
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
@@ -152,6 +163,21 @@ jobs:
                 );
               } else if (session && session.status === 'blocked') {
                 lines.push('', 'Session preparation blocked: ' + session.reason);
+              } else if (session && session.status === 'persistence_failed') {
+                lines.push(
+                  '',
+                  '**Session persistence did not complete.**',
+                  'Local state commit: ' + session.local_state_commit,
+                  'A recovery bundle was uploaded when available. Do not retry blindly; reconcile the task-inbox branch first.',
+                  'Recovery artifacts: https://github.com/' + context.repo.owner + '/' +
+                    context.repo.repo + '/actions/runs/' + context.runId
+                );
+              } else if (process.env.SESSION_OUTCOME === 'failure') {
+                lines.push(
+                  '',
+                  '**Session preparation failed before durable persistence.**',
+                  'No application code was executed or modified. Inspect this workflow run before retrying.'
+                );
               } else if (payload.operation === 'release') {
                 lines.push('', 'Lease released. No workspace or model session was started.');
               }

@@ -32,3 +32,7 @@
 
 ## Owner-side acceptance
 Manually test installation, calculator modes, finance calculations, check reminders/notifications, calendar navigation, and data persistence on an Android device. CI passes and generated APK/AAB artifacts do not substitute for device acceptance.
+
+
+## Additional pre-lease safety gate — 2026-12-04
+Hesabgar PR #66 adds a mandatory preflight before the shared lease transport: the writable task-inbox schema and full manifest digest set must match pinned central code, and the exact canonical inbox record must be eligible and bound to the same project/repository/manifest/task/Issue. Queue/session state must be valid for claim, renew, or release. This closes the orphaned-lock risk where a lease could previously be acquired before session preparation discovered a stale or ineligible inbox. Exact-head suite: 33 tests passed. This does not activate the project or claim a real lease.

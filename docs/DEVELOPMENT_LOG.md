@@ -18,3 +18,9 @@ undefined
 - Active path, once separately authorized, validates Issue/task/run provenance, exact lease base, project binding, bounded allowlisted source files, task-inbox manifest/schema freshness, prior handoff/audit refs on renewal, and persists only the canonical session-state delta using central fast-forward-only persistence. If push is refused after local commit, a verified Git bundle is prepared for recovery.
 - The live central manifest remains `registered`; no real lease, workspace, or session was created. No model API/call, source execution, patch application, release, or deployment occurred. App source remains `b140ddc4e9117ab47efd358cda330fe100e85192`; version `1.0.12+13`; Flutter `3.50.1`.
 - Next: complete a separate readiness/activation review, then run a controlled active-path acceptance test. Do not activate or claim a real lease as part of ordinary CI.
+
+
+## 2026-12-04 — Android build runner transient failure
+- Build run [47422206105](https://github.com/majidbusy09-blip/hesabgar_man/actions/runs/47422206105) failed during Android SDK Manager preparation of NDK `28.2.13676358`, reporting an unreadable ZIP/SeekableByteChannel at download/unzip. Gradle failed during Android project configuration before an application compile diagnostic was produced.
+- Requested a retry of the failed build job only. Await the retry result before classifying the build as passed or identifying an app-code defect.
+- Main at this checkpoint: `d4aeccf8a84c5cb6f2505d61002db28a489bd441`; application source unchanged: `b140ddc4e9117ab47efd358cda330fe100e85192`.

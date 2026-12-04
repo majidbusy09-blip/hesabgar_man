@@ -46,6 +46,8 @@ class HesabgarIssueLeaseCommandTests(unittest.TestCase):
         with (
             patch("tools.hesabgar_jet_ai.github_issue_lease_command.validate_issue_body", return_value=task()),
             patch("tools.hesabgar_jet_ai.github_issue_lease_command.resolve_hesabgar_context", return_value=(manifest("active"), binding())),
+            patch("tools.hesabgar_jet_ai.github_issue_lease_command._validate_state_snapshot"),
+            patch("tools.hesabgar_jet_ai.github_issue_lease_command._validate_canonical_inbox"),
             patch("tools.hesabgar_jet_ai.github_issue_lease_command.build_issue_lease_request", return_value=request),
             patch("tools.hesabgar_jet_ai.github_issue_lease_command.execute_lease_operation", return_value=result) as execute,
             patch("tools.hesabgar_jet_ai.github_issue_lease_command.build_schema3_handoff", return_value=handoff) as build_handoff,
@@ -69,6 +71,39 @@ class HesabgarIssueLeaseCommandTests(unittest.TestCase):
             "run_id": 100,
             "run_attempt": 1,
         })
+
+    def test_active_claim_stops_before_transport_when_inbox_is_not_eligible(self):
+        with (
+            patch("tools.hesabgar_jet_ai.github_issue_lease_command.validate_issue_body", return_value=task()),
+            patch("tools.hesabgar_jet_ai.github_issue_lease_command.resolve_hesabgar_context", return_value=(manifest("active"), binding())),
+            patch("tools.hesabgar_jet_ai.github_issue_lease_command._validate_state_snapshot"),
+            patch("tools.hesabgar_jet_ai.github_issue_lease_command._validate_canonical_inbox",
+                  side_effect=HesabgarIssueLeaseError("inbox is not eligible")),
+            patch("tools.hesabgar_jet_ai.github_issue_lease_command.execute_lease_operation") as execute,
+        ):
+            with self.assertRaisesRegex(HesabgarIssueLeaseError, "not eligible"):
+                build_issue_lease_artifact(
+                    event(), central_root="/trusted/central", state_root="/trusted/state",
+                    token="test-token", base_sha=BASE, now=NOW,
+                )
+        execute.assert_not_called()
+
+    def test_active_claim_stops_before_inbox_or_transport_when_state_snapshot_is_stale(self):
+        with (
+            patch("tools.hesabgar_jet_ai.github_issue_lease_command.validate_issue_body", return_value=task()),
+            patch("tools.hesabgar_jet_ai.github_issue_lease_command.resolve_hesabgar_context", return_value=(manifest("active"), binding())),
+            patch("tools.hesabgar_jet_ai.github_issue_lease_command._validate_state_snapshot",
+                  side_effect=HesabgarIssueLeaseError("registry snapshot is stale")),
+            patch("tools.hesabgar_jet_ai.github_issue_lease_command._validate_canonical_inbox") as inbox,
+            patch("tools.hesabgar_jet_ai.github_issue_lease_command.execute_lease_operation") as execute,
+        ):
+            with self.assertRaisesRegex(HesabgarIssueLeaseError, "stale"):
+                build_issue_lease_artifact(
+                    event(), central_root="/trusted/central", state_root="/trusted/state",
+                    token="test-token", base_sha=BASE, now=NOW,
+                )
+        inbox.assert_not_called()
+        execute.assert_not_called()
 
     def test_other_repository_is_rejected_before_registry_or_transport(self):
         payload = event()

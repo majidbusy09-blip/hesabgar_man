@@ -284,6 +284,7 @@ def build_schema3_handoff(
     lease_result: Any,
     manifest: dict[str, Any],
     now: str,
+    provenance: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build a canonical schema-3 handoff without reconstructing the lease record."""
     checked_binding = validate_lease_binding(binding)
@@ -356,6 +357,38 @@ def build_schema3_handoff(
             "record": record,
         },
     }
+    if provenance is not None:
+        if not isinstance(provenance, dict) or set(provenance) != {
+            "issue_number", "issue_url", "issue_body_sha256", "run_id", "run_attempt"
+        }:
+            raise HesabgarLeaseAdapterError("Handoff provenance fields are incomplete or unexpected.")
+        issue_number = provenance.get("issue_number")
+        run_id = provenance.get("run_id")
+        run_attempt = provenance.get("run_attempt")
+        issue_url = provenance.get("issue_url")
+        body_digest = provenance.get("issue_body_sha256")
+        if (
+            isinstance(issue_number, bool) or not isinstance(issue_number, int) or issue_number < 1
+            or isinstance(run_id, bool) or not isinstance(run_id, int) or run_id < 1
+            or isinstance(run_attempt, bool) or not isinstance(run_attempt, int) or run_attempt < 1
+            or issue_url != "https://github.com/" + REPOSITORY_FULL_NAME + "/issues/" + str(issue_number)
+            or not isinstance(body_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", body_digest)
+        ):
+            raise HesabgarLeaseAdapterError("Handoff Issue/workflow provenance is malformed.")
+        handoff.update({
+            "handoff_id": "issue-" + str(issue_number) + "-run-" + str(run_id)
+                + "-attempt-" + str(run_attempt),
+            "source": "github-issue",
+            "issue": {
+                "number": issue_number,
+                "url": issue_url,
+                "body_sha256": body_digest,
+            },
+            "workflow": {
+                "run_id": run_id,
+                "run_attempt": run_attempt,
+            },
+        })
     try:
         validate_schema3_handoff(handoff, repository_full_name=REPOSITORY_FULL_NAME)
     except HandoffContractError as exc:

@@ -299,6 +299,33 @@ class HesabgarBindingTests(unittest.TestCase):
         self.assertEqual(handoff["lease"]["record"]["claimed_at"], CLAIMED)
         self.assertEqual(handoff["lease"]["record"], result["record"])
 
+    def test_schema3_handoff_includes_task_session_workflow_provenance(self):
+        result = lease_result()
+        handoff = build_schema3_handoff(
+            task=task(), binding=binding(), operation="claim",
+            lease_result=result, manifest=manifest("active"), now=NOW,
+            provenance={
+                "issue_number": 81,
+                "issue_url": "https://github.com/" + REPOSITORY_FULL_NAME + "/issues/81",
+                "issue_body_sha256": "c" * 64,
+                "run_id": 12345,
+                "run_attempt": 2,
+            },
+        )
+        self.assertEqual(handoff["source"], "github-issue")
+        self.assertEqual(handoff["handoff_id"], "issue-81-run-12345-attempt-2")
+        self.assertEqual(handoff["issue"]["body_sha256"], "c" * 64)
+        self.assertEqual(handoff["workflow"], {"run_id": 12345, "run_attempt": 2})
+
+    def test_schema3_handoff_rejects_incomplete_workflow_provenance(self):
+        result = lease_result()
+        with self.assertRaises(HesabgarLeaseAdapterError):
+            build_schema3_handoff(
+                task=task(), binding=binding(), operation="claim",
+                lease_result=result, manifest=manifest("active"), now=NOW,
+                provenance={"issue_number": 81},
+            )
+
     def test_missing_claimed_at_is_rejected(self):
         result = lease_result()
         del result["record"]["claimed_at"]

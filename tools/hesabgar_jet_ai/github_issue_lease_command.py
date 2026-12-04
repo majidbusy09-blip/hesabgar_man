@@ -6,7 +6,7 @@ GitHub lease transport. Active-project operations remain a separate approval
 gate.
 """
 from __future__ import annotations
-import argparse, json, os, re, subprocess
+import argparse, hashlib, json, os, re, subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -50,7 +50,7 @@ def _current_head() -> str:
         raise HesabgarIssueLeaseError("Could not resolve the checked-out default-branch commit.")
     return sha
 
-def build_issue_lease_artifact(event: Any, *, central_root: str | Path, token: str, base_sha: str, now: str) -> dict[str, Any]:
+def build_issue_lease_artifact(event: Any, *, central_root: str | Path, token: str, base_sha: str, now: str, run_id: int | None = None, run_attempt: int | None = None) -> dict[str, Any]:
     issue, comment, repository = _validate_event_envelope(event)
     try:
         task = validate_issue_body(issue.get("body"), repository_metadata=repository, allow_legacy_jet_vpn=False)
@@ -91,9 +91,20 @@ def build_issue_lease_artifact(event: Any, *, central_root: str | Path, token: s
         "model_called": False, "source_executed": False,
     }
     if command["operation"] in {"claim", "renew"}:
+        if isinstance(issue.get("body"), str):
+            body_digest = hashlib.sha256(issue["body"].encode("utf-8")).hexdigest()
+        else:
+            raise HesabgarIssueLeaseError("Issue body is required for handoff provenance.")
         artifact["handoff"] = build_schema3_handoff(
             task=task, binding=binding, operation=command["operation"],
             lease_result=result, manifest=manifest, now=now,
+            provenance={
+                "issue_number": issue["number"],
+                "issue_url": "https://github.com/" + REPOSITORY_FULL_NAME + "/issues/" + str(issue["number"]),
+                "issue_body_sha256": body_digest,
+                "run_id": run_id,
+                "run_attempt": run_attempt,
+            },
         )
     return artifact
 
@@ -110,7 +121,12 @@ def main(argv: list[str] | None = None) -> int:
         body = event.get("comment", {}).get("body", "") if isinstance(event, dict) else ""
         command = parse_lease_comment(body) if isinstance(body, str) and body.startswith("/jet-agent ") else {}
         base_sha = _current_head() if command.get("operation") == "claim" else ""
-        artifact = build_issue_lease_artifact(event, central_root=args.central_root, token=token, base_sha=base_sha, now=now)
+        run_id = int(os.environ.get("GITHUB_RUN_ID", "0"))
+        run_attempt = int(os.environ.get("GITHUB_RUN_ATTEMPT", "0"))
+        artifact = build_issue_lease_artifact(
+            event, central_root=args.central_root, token=token, base_sha=base_sha, now=now,
+            run_id=run_id, run_attempt=run_attempt,
+        )
         target = Path(args.output)
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary = target.with_suffix(target.suffix + ".tmp")

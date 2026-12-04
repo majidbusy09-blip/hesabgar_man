@@ -89,7 +89,7 @@ jobs:
           --run-attempt "${{ github.run_attempt }}"
           --recovery-bundle "$RUNNER_TEMP/hesabgar-state-recovery.bundle"
 
-      - name: Upload durable human-session context
+      - name: Upload human-session result and context
         if: steps.session.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
@@ -108,7 +108,7 @@ jobs:
           retention-days: 14
 
       - name: Upload lease result and handoff artifact
-        if: success()
+        if: always() && steps.lease.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: hesabgar-lease-${{ github.event.issue.number }}-${{ github.run_id }}

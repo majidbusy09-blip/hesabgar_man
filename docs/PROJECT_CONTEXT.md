@@ -7,7 +7,8 @@
 - Repository: `majidbusy09-blip/hesabgar_man`
 - Immutable GitHub repository ID: `1423683236`
 - Default branch: `main`
-- Current verified main baseline: `b140ddc4e9117ab47efd358cda330fe100e85192`
+- Current verified main baseline: `ac17572a10d0ffb2ddca7774fda75dffabace693` (latest tooling/docs-only integration commit)
+- Application-source baseline: `b140ddc4e9117ab47efd358cda330fe100e85192` (unchanged by later JET AI tooling commits)
 - `pubspec.yaml` version: `1.0.12+13` (preserved; do not bump without explicit owner request)
 - Package name: `hesabgar_man`
 - Dart SDK constraint: `>=3.0.0 <4.0.0`
@@ -62,3 +63,10 @@
 - Central JET AI manifest: project `hesabgar-man`, repository ID `1423683236`, lifecycle `registered`, `source_index.strategy=none`, manifest digest `61b32465f7c0c8d5eff28523bda66c217c2ef481936cc6188ab2820d8b91306e`.
 - Data-only central intake for temporary Issue #49 succeeded in run `47350333241`; identical replay succeeded in run `47350419883` and returned `already_ingested` without another inbox commit. Central record: `.agent/inbox/1423683236/49.json`, queue status `awaiting_activation`.
 - Intake proves trusted identity binding and durable data-only persistence only. It does not authorize project activation, lease acquisition, model invocation, source execution, patch application, or release.
+
+
+## JET AI lease integration checkpoint — 2026-12-04
+- Hesabgar project-bound lease adapter is implemented in `tools/hesabgar_jet_ai/lease_adapter.py`; it resolves the trusted central manifest and pins project ID `hesabgar-man`, repository ID `1423683236`, and manifest digest `61b32465f7c0c8d5eff28523bda66c217c2ef481936cc6188ab2820d8b91306e`.
+- It delegates to the shared central GitHub-ref lease transport only after the lifecycle gate, validates canonical lease results, and preserves the exact `claimed_at` record.
+- Contract tests include a local bare Git remote integration; no live GitHub lock ref or real lease is created by tests.
+- Central issue-comment workflow and central `task_session` / `session_state_persistence` integration are still pending. Keep lifecycle `registered`; no real lease is permitted yet.

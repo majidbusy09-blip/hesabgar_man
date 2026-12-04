@@ -130,7 +130,12 @@ class HesabgarBindingTests(unittest.TestCase):
         resolved_manifest, resolved_binding = resolve_hesabgar_context(
             central_root=central_root,
             task=task(),
-            repository_metadata={"id": 1423683236, "full_name": REPOSITORY_FULL_NAME},
+            repository_metadata={
+                "id": 1423683236,
+                "full_name": REPOSITORY_FULL_NAME,
+                "html_url": "https://github.com/" + REPOSITORY_FULL_NAME,
+                "default_branch": DEFAULT_BRANCH,
+            },
         )
         self.assertEqual(resolved_manifest["lifecycle"], "registered")
         self.assertEqual(resolved_binding, binding())

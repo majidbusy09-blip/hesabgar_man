@@ -2,8 +2,12 @@
 from __future__ import annotations
 
 import copy
+import json
 import os
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from tools.hesabgar_jet_ai.lease_adapter import (
@@ -205,6 +209,60 @@ class HesabgarBindingTests(unittest.TestCase):
         self.assertEqual(claim.call_args.kwargs["repository"], REPOSITORY_FULL_NAME)
         self.assertEqual(claim.call_args.kwargs["project_binding"], binding())
         self.assertEqual(claim.call_args.kwargs["base_sha"], BASE)
+
+    def test_adapter_claim_writes_project_scoped_record_to_local_bare_remote(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory(prefix="hesabgar-adapter-cas-") as tmp:
+            root = Path(tmp)
+            work = root / "work"
+            bare = root / "remote.git"
+            subprocess.run(["git", "init", "--bare", str(bare)], check=True,
+                           capture_output=True, text=True)
+            subprocess.run(["git", "init", str(work)], check=True,
+                           capture_output=True, text=True)
+            subprocess.run(["git", "config", "user.name", "Hesabgar Adapter Test"],
+                           cwd=work, check=True, capture_output=True, text=True)
+            subprocess.run(["git", "config", "user.email", "adapter-test@example.invalid"],
+                           cwd=work, check=True, capture_output=True, text=True)
+            subprocess.run(["git", "commit", "--allow-empty", "-m", "base"], cwd=work,
+                           check=True, capture_output=True, text=True)
+            base_sha = subprocess.run(
+                ["git", "rev-parse", "HEAD"], cwd=work, check=True,
+                capture_output=True, text=True,
+            ).stdout.strip()
+            subprocess.run(["git", "push", str(bare), "HEAD:refs/heads/main"], cwd=work,
+                           check=True, capture_output=True, text=True)
+            previous = Path.cwd()
+            try:
+                os.chdir(work)
+                with patch(
+                    "jet_ai_control_plane.github_lease_git._remote_url",
+                    return_value=str(bare),
+                ):
+                    result = execute_lease_operation(
+                        manifest=manifest("active"), binding=binding(),
+                        operation="claim", task_id=task()["task_id"], owner="grok",
+                        claim_id="c" * 16, token="test-token", now=NOW,
+                        base_sha=base_sha,
+                    )
+                branch, path = lease_namespace(task_id=task()["task_id"], binding=binding())
+                self.assertEqual(result["lock_branch"], branch)
+                remote_ref = "refs/heads/" + branch
+                remote_sha = subprocess.run(
+                    ["git", "--git-dir", str(bare), "rev-parse", remote_ref],
+                    check=True, capture_output=True, text=True,
+                ).stdout.strip()
+                self.assertEqual(remote_sha, result["lock_commit"])
+                stored = json.loads(subprocess.run(
+                    ["git", "--git-dir", str(bare), "show", remote_sha + ":" + path],
+                    check=True, capture_output=True, text=True,
+                ).stdout)
+                self.assertEqual(stored["project_binding"], binding())
+                self.assertEqual(stored["owner"], "grok")
+                self.assertEqual(stored["base_sha"], base_sha)
+                self.assertEqual(stored["claimed_at"], NOW)
+            finally:
+                os.chdir(previous)
 
     def test_renew_requires_previous_claim_before_transport(self):
         from unittest.mock import patch

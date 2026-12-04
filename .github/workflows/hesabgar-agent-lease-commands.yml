@@ -24,12 +24,13 @@ jobs:
     timeout-minutes: 8
     env:
       PYTHONDONTWRITEBYTECODE: "1"
-      PYTHONPATH: .jet-ai/central/src:.
+      PYTHONPATH: ${{ github.workspace }}/project:${{ github.workspace }}/central-code/src
     steps:
       - name: Checkout trusted Hesabgar default branch
         uses: actions/checkout@v4
         with:
           ref: main
+          path: project
           fetch-depth: 0
           persist-credentials: false
 
@@ -39,9 +40,19 @@ jobs:
           repository: majidbusy09-blip/project-control-plane
           ref: 4cf3ba21d171b1efb0146011f6bb11aaf29d2704
           token: ${{ secrets.JET_AI_CONTROL_PLANE_WRITE_TOKEN }}
-          path: .jet-ai/central
+          path: central-code
           fetch-depth: 1
           persist-credentials: false
+
+      - name: Checkout central task-inbox state branch
+        uses: actions/checkout@v4
+        with:
+          repository: majidbusy09-blip/project-control-plane
+          ref: task-inbox
+          token: ${{ secrets.JET_AI_CONTROL_PLANE_WRITE_TOKEN }}
+          path: central-state
+          fetch-depth: 0
+          persist-credentials: true
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -50,14 +61,41 @@ jobs:
 
       - name: Validate lifecycle and execute fixed lease command
         id: lease
+        working-directory: project
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: >-
           python -m tools.hesabgar_jet_ai.github_issue_lease_command
           --event-file "$GITHUB_EVENT_PATH"
-          --central-root "$GITHUB_WORKSPACE/.jet-ai/central"
+          --central-root "$GITHUB_WORKSPACE/central-code"
           --output "$RUNNER_TEMP/hesabgar-lease-result.json"
+
+      - name: Prepare human task workspace and persist session state
+        id: session
+        if: >-
+          success() &&
+          (startsWith(github.event.comment.body, '/jet-agent claim ') ||
+           startsWith(github.event.comment.body, '/jet-agent renew '))
+        working-directory: project
+        run: >-
+          python -m tools.hesabgar_jet_ai.session_delivery
+          --project-root "$GITHUB_WORKSPACE/project"
+          --state-root "$GITHUB_WORKSPACE/central-state"
+          --event-file "$GITHUB_EVENT_PATH"
+          --lease-artifact "$RUNNER_TEMP/hesabgar-lease-result.json"
+          --output "$RUNNER_TEMP/hesabgar-session.json"
+          --run-id "${{ github.run_id }}"
+          --run-attempt "${{ github.run_attempt }}"
+
+      - name: Upload durable human-session context
+        if: steps.session.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hesabgar-session-${{ github.event.issue.number }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/hesabgar-session.json
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload lease result and handoff artifact
         if: success()
@@ -68,16 +106,19 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Report lease status on the Issue
+      - name: Report lease and session status on the Issue
         if: always() && steps.lease.outcome == 'success'
         uses: actions/github-script@v7
         env:
           RESULT_FILE: ${{ runner.temp }}/hesabgar-lease-result.json
+          SESSION_FILE: ${{ runner.temp }}/hesabgar-session.json
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const fs = require('fs');
             const payload = JSON.parse(fs.readFileSync(process.env.RESULT_FILE, 'utf8'));
+            const session = fs.existsSync(process.env.SESSION_FILE)
+              ? JSON.parse(fs.readFileSync(process.env.SESSION_FILE, 'utf8')) : null;
             const lines = [];
             if (payload.status === 'blocked') {
               lines.push(
@@ -97,15 +138,24 @@ jobs:
                 'Lock branch: ' + result.lock_branch,
                 'Lock commit: ' + result.lock_commit
               );
-              if (payload.handoff) {
+              if (session && session.status === 'human_session_prepared') {
                 lines.push(
                   '',
-                  '**Schema-3 task handoff artifact created.**',
-                  'Download the hesabgar-lease artifact from this run: https://github.com/' +
+                  '**Human-operated task session prepared and persisted.**',
+                  'Workspace branch: ' + session.workspace.branch,
+                  'Base SHA: ' + session.base_sha,
+                  'Context SHA-256: ' + session.context_sha256,
+                  'Handoff ref: ' + session.handoff_ref,
+                  'Audit ref: ' + session.audit_ref,
+                  'Download the hesabgar-session artifact from this run: https://github.com/' +
                     context.repo.owner + '/' + context.repo.repo + '/actions/runs/' + context.runId
                 );
+              } else if (session && session.status === 'blocked') {
+                lines.push('', 'Session preparation blocked: ' + session.reason);
+              } else if (payload.operation === 'release') {
+                lines.push('', 'Lease released. No workspace or model session was started.');
               }
-              lines.push('', 'This workflow does not invoke a model or execute application source.');
+              lines.push('', 'No model was invoked and no application source was executed or modified.');
             }
             await github.rest.issues.createComment({
               owner: context.repo.owner,

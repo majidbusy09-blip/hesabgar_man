@@ -111,8 +111,10 @@ class HesabgarSessionDeliveryTests(unittest.TestCase):
             root = Path(tmp)
             project = root / "project"
             state = root / "state"
+            central_code = root / "central-code"
             project.mkdir()
             state.mkdir()
+            central_code.mkdir()
             git(project, "init", "-b", "main")
             git(project, "config", "user.name", "Project Fixture")
             git(project, "config", "user.email", "project@example.invalid")
@@ -194,8 +196,8 @@ class HesabgarSessionDeliveryTests(unittest.TestCase):
                       return_value=persisted) as persist,
             ):
                 result = prepare_and_persist_session(
-                    project_root=project, state_root=state, event=event,
-                    lease_artifact=lease_artifact, expected_run_id=100,
+                    project_root=project, state_root=state, central_code_root=central_code,
+                    event=event, lease_artifact=lease_artifact, expected_run_id=100,
                     expected_run_attempt=1, now=NOW,
                 )
             self.assertEqual(result["status"], "human_session_prepared")

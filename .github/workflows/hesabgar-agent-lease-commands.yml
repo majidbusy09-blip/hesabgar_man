@@ -82,6 +82,7 @@ jobs:
           python -m tools.hesabgar_jet_ai.session_delivery
           --project-root "$GITHUB_WORKSPACE/project"
           --state-root "$GITHUB_WORKSPACE/central-state"
+          --central-code-root "$GITHUB_WORKSPACE/central-code"
           --event-file "$GITHUB_EVENT_PATH"
           --lease-artifact "$RUNNER_TEMP/hesabgar-lease-result.json"
           --output "$RUNNER_TEMP/hesabgar-session.json"

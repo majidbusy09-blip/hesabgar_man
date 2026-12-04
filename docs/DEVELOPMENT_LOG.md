@@ -24,3 +24,11 @@ undefined
 - Build run [47422206105](https://github.com/majidbusy09-blip/hesabgar_man/actions/runs/47422206105) failed during Android SDK Manager preparation of NDK `28.2.13676358`, reporting an unreadable ZIP/SeekableByteChannel at download/unzip. Gradle failed during Android project configuration before an application compile diagnostic was produced.
 - Requested a retry of the failed build job only. Await the retry result before classifying the build as passed or identifying an app-code defect.
 - Main at this checkpoint: `d4aeccf8a84c5cb6f2505d61002db28a489bd441`; application source unchanged: `b140ddc4e9117ab47efd358cda330fe100e85192`.
+
+
+## 2026-12-04 — pre-lease inbox eligibility validation
+- Hesabgar PR #66 merged as `6fdeeac995094a2c53c868b76ee6ef96be8d9df4`.
+- Before any lease transport mutation, the caller now verifies the central state checkout matches pinned central schema and all manifest digests, then verifies the canonical inbox record is implementation-eligible and bound to the exact repository/project/manifest/task/Issue.
+- It rejects invalid queue/session state before a lock can be created. Exact-head adapter suite run `47424170340` passed 33 tests.
+- No real lease was claimed; project lifecycle remains `registered`. No app source, version, signing, release behavior, model API, source execution, or patch application changed.
+- Current main `6fdeeac995094a2c53c868b76ee6ef96be8d9df4`; app source `b140ddc4e9117ab47efd358cda330fe100e85192`; version `1.0.12+13`.

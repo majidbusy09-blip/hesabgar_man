@@ -182,7 +182,7 @@ class HesabgarSessionDeliveryTests(unittest.TestCase):
                 "audit_ref": "handoff:sha256:" + "e" * 64, "inbox_update": {"status": "session_updated"},
                 "context": {"source_context": []},
             }
-            persisted = {"status": "committed_and_pushed", "commit_sha": "f" * 40}
+            persisted = {"status": "persisted", "commit_sha": "f" * 40, "pushed": True}
             with (
                 patch("tools.hesabgar_jet_ai.session_delivery.load_project_configuration",
                       return_value=({"schema": 1}, [manifest_value])),
@@ -201,6 +201,8 @@ class HesabgarSessionDeliveryTests(unittest.TestCase):
             self.assertEqual(result["status"], "human_session_prepared")
             self.assertEqual(result["base_sha"], base_sha)
             self.assertEqual(result["persistence"], persisted)
+            self.assertTrue(result["committed"])
+            self.assertTrue(result["pushed"])
             self.assertEqual(prepare.call_args.kwargs["source_paths"], ["lib/main.dart"])
             self.assertEqual(prepare.call_args.kwargs["manifest"], manifest_value)
             self.assertEqual(persist.call_args.kwargs["expected_head"], expected_state_head)

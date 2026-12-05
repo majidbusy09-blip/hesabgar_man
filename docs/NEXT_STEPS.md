@@ -40,3 +40,7 @@ Hesabgar PR #66 adds a mandatory preflight before the shared lease transport: th
 
 ## Next readiness gate — 2026-12-05
 The Android APK/AAB build is now verified successful on main (run 47424408194), and both artifacts are retained by Actions. Do not equate this with a published release or manual device acceptance. Remaining before activation: an authorized maintainer must attest branch protections/rulesets and the least-privilege scope of `JET_AI_CONTROL_PLANE_WRITE_TOKEN`; then obtain separate explicit approval for a controlled active-path smoke test. Keep lifecycle `registered` until those gates are satisfied.
+
+
+## Next technical gate — 2026-12-05
+The pre-lease central registry/inbox checks now have direct temporary-Git fixture coverage (39 exact-head tests passed in PR #69). Remaining safe engineering work should focus on a full local active-path integration harness that composes canonical inbox validation, lease/handoff, task-session preparation, and durable persistence without calling GitHub or claiming a real lease. Activation remains blocked pending external maintainer evidence and separate owner approval.

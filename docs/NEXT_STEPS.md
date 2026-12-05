@@ -50,3 +50,7 @@ Remaining before any activation: authorized maintainer attestation of repository
 
 ## Owner acceptance recorded — 2026-12-05
 The project owner explicitly confirmed that the Android application was installed and its operation was accepted. This closes the owner-side installation/operation acceptance item. No device model, Android version, build identifier, or per-feature test matrix was provided, so those details remain unspecified. This does not constitute a public release or authorize project activation, a real lease, or deployment.
+
+
+## Read-only state and activation boundary recheck — 2026-12-05
+Control-plane `main` and `task-inbox` currently contain byte-identical schema, registry, and both project manifests. Hesabgar Issue #49 remains `awaiting_activation` with `implementation_eligible=false`; no lease-lock branch or session exists. Both projects remain `registered`. External evidence still required: authorized branch-protection/ruleset attestation and least-privilege verification of the central GitHub credential. A controlled active-path smoke test requires separate explicit owner approval.

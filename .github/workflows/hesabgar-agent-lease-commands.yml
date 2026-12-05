@@ -93,11 +93,11 @@ jobs:
           if not isinstance(source.get("handoff"), dict):
               raise SystemExit("Verified claim/renew artifact is missing its schema-3 handoff.")
           Path(os.environ["INPUT_FILE"]).write_text(
-              json.dumps(source, ensure_ascii=False, sort_keys=True) + "\\n",
+              json.dumps(source, ensure_ascii=False, sort_keys=True) + "\n",
               encoding="utf-8",
           )
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write("artifact_name=" + os.environ["ARTIFACT_NAME"] + "\\n")
+              output.write("artifact_name=" + os.environ["ARTIFACT_NAME"] + "\n")
           PY
 
       - name: Upload canonical session input for the central workflow
@@ -166,7 +166,7 @@ jobs:
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number: context.issue.number,
-              body: lines.join('\\n'),
+              body: lines.join('\n'),
             });
 
   deliver-session:

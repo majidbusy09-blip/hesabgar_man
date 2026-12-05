@@ -32,3 +32,11 @@ undefined
 - It rejects invalid queue/session state before a lock can be created. Exact-head adapter suite run `47424170340` passed 33 tests.
 - No real lease was claimed; project lifecycle remains `registered`. No app source, version, signing, release behavior, model API, source execution, or patch application changed.
 - Current main `6fdeeac995094a2c53c868b76ee6ef96be8d9df4`; app source `b140ddc4e9117ab47efd358cda330fe100e85192`; version `1.0.12+13`.
+
+
+## 2026-12-05 — Android APK/AAB build passed
+- Main build run `47424408194` completed with build job `success` on `7a0eebb77836ce933423dbae8a3750181cd558c4`.
+- Artifacts available: `hesabgar-apk` (31,278,232 bytes) and `hesabgar-aab` (64,262,077 bytes); neither was expired at verification time.
+- The separate manual-approval release job was skipped. No public release or device installation is claimed.
+- App source remains `b140ddc4e9117ab47efd358cda330fe100e85192`; version `1.0.12+13`. No app source changes were made.
+- Lifecycle remains `registered`; no lease, model call, source execution, or deployment occurred.

@@ -11,12 +11,12 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from jet_ai_control_plane.audit_store import ProjectAuditStore
 from jet_ai_control_plane.github_issue_intake import load_project_configuration
 from jet_ai_control_plane.github_lease import lock_branch, make_lease
 from jet_ai_control_plane.project_registry import manifest_digest
@@ -232,6 +232,10 @@ class RealSessionDeliveryIntegrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             fixture = create_fixture(root)
+            central_src = str(fixture["central_code"] / "src")
+            if central_src not in sys.path:
+                sys.path.insert(0, central_src)
+            from jet_ai_control_plane.audit_store import ProjectAuditStore
             result = prepare_and_persist_session(
                 project_root=fixture["project"],
                 state_root=fixture["state"],

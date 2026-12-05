@@ -43,7 +43,9 @@ The Android APK/AAB build is now verified successful on main (run 47424408194), 
 
 
 ## Next technical gate — 2026-12-05
-The pre-lease central registry/inbox checks now have direct temporary-Git fixture coverage (39 exact-head tests passed in PR #69). Remaining safe engineering work should focus on a full local active-path integration harness that composes canonical inbox validation, lease/handoff, task-session preparation, and durable persistence without calling GitHub or claiming a real lease. Activation remains blocked pending external maintainer evidence and separate owner approval.
+The fully local session-delivery integration harness is now implemented and merged in PR [#72](https://github.com/majidbusy09-blip/hesabgar_man/pull/72). Exact-head run [47468887871](https://github.com/majidbusy09-blip/hesabgar_man/actions/runs/47468887871) passed all 41 adapter/session tests, including two new integration tests that invoke the actual caller, central task-session, and persistence functions against temporary repositories and a local bare remote. The success path verifies canonical inbox/handoff/audit persistence and a direct-child fast-forward push; the race path verifies non-fast-forward refusal and a valid recovery bundle. This gate is complete; do not repeat unless source SHA or evidence changes.
+
+Remaining before any activation: authorized maintainer attestation of repository branch protections/rulesets; least-privilege verification of the GitHub repository-access credential; and separate explicit owner approval for one controlled active-path smoke test. Both project lifecycles remain `registered`.
 
 
 ## Owner acceptance recorded — 2026-12-05

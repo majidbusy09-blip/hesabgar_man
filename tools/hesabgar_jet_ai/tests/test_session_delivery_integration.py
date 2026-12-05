@@ -11,6 +11,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -231,6 +232,10 @@ class RealSessionDeliveryIntegrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             fixture = create_fixture(root)
+            central_src = str(fixture["central_code"] / "src")
+            if central_src not in sys.path:
+                sys.path.insert(0, central_src)
+            from jet_ai_control_plane.audit_store import ProjectAuditStore
             result = prepare_and_persist_session(
                 project_root=fixture["project"],
                 state_root=fixture["state"],
@@ -279,6 +284,29 @@ class RealSessionDeliveryIntegrationTests(unittest.TestCase):
             audit_digest = result["audit_ref"].removeprefix("handoff:sha256:")
             self.assertIn(namespace + handoff_digest + ".json", tracked)
             self.assertIn(namespace + audit_digest + ".json", tracked)
+            handoff_record = json.loads(git(
+                fixture["bare"], "show", commit + ":" + namespace + handoff_digest + ".json",
+            ))
+            audit_record = json.loads(git(
+                fixture["bare"], "show", commit + ":" + namespace + audit_digest + ".json",
+            ))
+            self.assertEqual(handoff_record["record_type"], "task_handoff")
+            self.assertEqual(handoff_record["payload"]["latest_audit_ref"], result["audit_ref"])
+            self.assertEqual(audit_record["record_type"], "audit_event")
+            self.assertEqual(audit_record["payload"]["event"]["event_type"], "workspace_prepared")
+            self.assertEqual(audit_record["payload"]["event"]["source_sha"], fixture["base_sha"])
+            audit_store = ProjectAuditStore(
+                fixture["state"],
+                project_binding=fixture["binding"],
+                task_id=fixture["task"]["task_id"],
+                source_revision=fixture["base_sha"],
+            )
+            audit_events = audit_store.load_chain(result["audit_ref"])
+            self.assertEqual(
+                [event["event_type"] for event in audit_events],
+                ["task_intake", "lease_claimed", "context_built", "workspace_prepared"],
+            )
+            self.assertEqual(audit_events[-1]["sequence"], 4)
 
     def test_real_persistence_refuses_remote_race_and_preserves_recovery_bundle(self):
         with tempfile.TemporaryDirectory() as tmp:

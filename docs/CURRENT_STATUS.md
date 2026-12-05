@@ -132,3 +132,12 @@
 - Current Hesabgar main: `6fdeeac995094a2c53c868b76ee6ef96be8d9df4`; application source remains `b140ddc4e9117ab47efd358cda330fe100e85192`; version `1.0.12+13`; Flutter `3.50.1`.
 - Latest APK/AAB workflow run [47424246306](https://github.com/majidbusy09-blip/hesabgar_man/actions/runs/47424246306) is pending. Earlier run [47422206105](https://github.com/majidbusy09-blip/hesabgar_man/actions/runs/47422206105) hit an Android NDK ZIP acquisition/unzip error; do not mark build validation passed until the latest run completes.
 - Lifecycle remains `registered`; no real lease or active session was created. No model call, source execution, patch application, release, or deployment occurred.
+
+
+## Android build verification — 2026-12-05
+- Build run [47424408194](https://github.com/majidbusy09-blip/hesabgar_man/actions/runs/47424408194) on main SHA `7a0eebb77836ce933423dbae8a3750181cd558c4` completed successfully.
+- Both non-expired workflow artifacts are present: `hesabgar-apk` (31,278,232 bytes) and `hesabgar-aab` (64,262,077 bytes).
+- The build job conclusion is `success`; the separate manual-approval GitHub Release job was `skipped`. This verifies artifact production, not publication or device-level acceptance.
+- App version remains `1.0.12+13`; application source baseline remains `b140ddc4e9117ab47efd358cda330fe100e85192`.
+- The earlier NDK archive acquisition failure was transient and the subsequent main build completed successfully.
+- Remaining readiness evidence: authorized review of branch protection/rulesets, least-privilege verification of the central write credential, and separately approved controlled active-path smoke test. Lifecycle remains `registered`; no real lease was claimed.

@@ -9,7 +9,7 @@
 6. Complete end-to-end active-path acceptance only after the separate activation approval: controlled test Issue, lease claim/renew/release, handoff provenance, task-session workspace, central inbox/handoff/audit persistence, exact-head replay, and recovery-bundle behavior. No model invocation or source execution is part of this test.
 7. Complete the later patch lifecycle: explicit patch approval → project-specific exact-head verification → reviewable PR → audit/memory closure. No implicit patch application or merge.
 8. Preserve project isolation across JET VPN and Hesabgar: project IDs, manifests, context, caches, source indexes, leases, artifacts, and audit chains must remain disjoint.
-9. Complete manual Android installation/device acceptance. Record device model, Android version, build identifier, and actual pass/fail observations.
+9. **Manual Android installation/device acceptance: owner-confirmed on 2026-12-05.** The owner confirmed installation and working operation. Device model, Android version, build identifier, and detailed test observations were not supplied; do not invent them.
 10. Preserve app version `1.0.12+13`; no version increment, signing change, GitHub Release, or store upload without a separate explicit owner decision.
 
 ## Priority 2 — calculator correctness
@@ -44,3 +44,7 @@ The Android APK/AAB build is now verified successful on main (run 47424408194), 
 
 ## Next technical gate — 2026-12-05
 The pre-lease central registry/inbox checks now have direct temporary-Git fixture coverage (39 exact-head tests passed in PR #69). Remaining safe engineering work should focus on a full local active-path integration harness that composes canonical inbox validation, lease/handoff, task-session preparation, and durable persistence without calling GitHub or claiming a real lease. Activation remains blocked pending external maintainer evidence and separate owner approval.
+
+
+## Owner acceptance recorded — 2026-12-05
+The project owner explicitly confirmed that the Android application was installed and its operation was accepted. This closes the owner-side installation/operation acceptance item. No device model, Android version, build identifier, or per-feature test matrix was provided, so those details remain unspecified. This does not constitute a public release or authorize project activation, a real lease, or deployment.

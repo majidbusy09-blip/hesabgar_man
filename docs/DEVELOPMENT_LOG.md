@@ -40,3 +40,10 @@ undefined
 - The separate manual-approval release job was skipped. No public release or device installation is claimed.
 - App source remains `b140ddc4e9117ab47efd358cda330fe100e85192`; version `1.0.12+13`. No app source changes were made.
 - Lifecycle remains `registered`; no lease, model call, source execution, or deployment occurred.
+
+
+## 2026-12-05 — real fixture coverage for pre-lease validation
+- PR #69 merged as `9868863a58da0c74855e087e3e8fe9b8eafb0112`.
+- Added temporary local Git repositories to exercise the actual canonical inbox and central registry validators; no network or live lease transport is involved.
+- Exact-head workflow run `47467300846` passed 39 tests.
+- No app source/version, workflow permissions, lifecycle, signing, or release changes. No real lease or model call.

@@ -141,3 +141,12 @@
 - App version remains `1.0.12+13`; application source baseline remains `b140ddc4e9117ab47efd358cda330fe100e85192`.
 - The earlier NDK archive acquisition failure was transient and the subsequent main build completed successfully.
 - Remaining readiness evidence: authorized review of branch protection/rulesets, least-privilege verification of the central write credential, and separately approved controlled active-path smoke test. Lifecycle remains `registered`; no real lease was claimed.
+
+
+## Central preflight fixture coverage — 2026-12-05
+- Hesabgar PR [#69](https://github.com/majidbusy09-blip/hesabgar_man/pull/69) merged as `9868863a58da0c74855e087e3e8fe9b8eafb0112`.
+- Added local temporary-Git fixtures exercising the actual pre-lease validators rather than mocking the validation helpers. Coverage includes valid eligible inbox records, non-eligible records, cross-repository records, wrong branch, matching central schema/manifest snapshots, and schema drift.
+- Exact-head adapter run [47467300846](https://github.com/majidbusy09-blip/hesabgar_man/actions/runs/47467300846) passed all 39 tests.
+- Current main: `9868863a58da0c74855e087e3e8fe9b8eafb0112`; app source remains `b140ddc4e9117ab47efd358cda330fe100e85192`; version `1.0.12+13`.
+- Build run [47424408194](https://github.com/majidbusy09-blip/hesabgar_man/actions/runs/47424408194) previously produced both APK/AAB artifacts successfully; this test-only change does not modify app source. A newer main workflow is running after the documentation/test updates.
+- No active lifecycle, real lease, model call, source execution, release, or deployment occurred.

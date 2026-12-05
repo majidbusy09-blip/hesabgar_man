@@ -1,9 +1,14 @@
 """Issue-comment lease entry-point tests; all transport calls are mocked."""
 from __future__ import annotations
+import json
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
-from tools.hesabgar_jet_ai.github_issue_lease_command import HesabgarIssueLeaseError, build_issue_lease_artifact
+from tools.hesabgar_jet_ai.github_issue_lease_command import (HesabgarIssueLeaseError, build_issue_lease_artifact, _validate_canonical_inbox, _validate_state_snapshot)
 from tools.hesabgar_jet_ai.tests.test_lease_adapter import BASE, NOW, binding, lease_result, manifest, task, REPOSITORY_FULL_NAME
+from jet_ai_control_plane.project_registry import manifest_digest
 
 def event(body="/jet-agent claim grok aaaaaaaaaaaaaaaa"):
     return {
@@ -71,6 +76,87 @@ class HesabgarIssueLeaseCommandTests(unittest.TestCase):
             "run_id": 100,
             "run_attempt": 1,
         })
+
+
+    def _state_checkout(self, root: Path, record: dict, branch: str = "task-inbox") -> Path:
+        root.mkdir()
+        subprocess.run(["git", "init", "-b", branch, str(root)], check=True, capture_output=True)
+        record_path = root / ".agent" / "inbox" / str(binding()["repository_id"]) / "81.json"
+        record_path.parent.mkdir(parents=True)
+        record_path.write_text(json.dumps(record), encoding="utf-8")
+        return root
+
+    def _canonical_record(self, **overrides):
+        b = binding()
+        t = task()
+        artifact = {
+            "implementation_eligible": True,
+            "project_binding": b,
+            "task": t,
+        }
+        record = {
+            "repository_id": b["repository_id"],
+            "repository": REPOSITORY_FULL_NAME,
+            "issue_number": 81,
+            "project_id": b["project_id"],
+            "task_id": t["task_id"],
+            "manifest_sha256": b["manifest_sha256"],
+            "intake_artifact": artifact,
+            "queue_status": "awaiting_claim",
+            "session": None,
+        }
+        record.update(overrides)
+        return record
+
+    def test_canonical_inbox_fixture_accepts_exact_eligible_task(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._state_checkout(Path(tmp) / "state", self._canonical_record())
+            record = _validate_canonical_inbox(
+                root, task=task(), binding=binding(), issue_number=81,
+            )
+        self.assertEqual(record["queue_status"], "awaiting_claim")
+
+    def test_canonical_inbox_fixture_rejects_non_eligible_task(self):
+        record = self._canonical_record()
+        record["intake_artifact"]["implementation_eligible"] = False
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._state_checkout(Path(tmp) / "state", record)
+            with self.assertRaisesRegex(HesabgarIssueLeaseError, "not implementation-eligible"):
+                _validate_canonical_inbox(root, task=task(), binding=binding(), issue_number=81)
+
+    def test_canonical_inbox_fixture_rejects_cross_repository_record(self):
+        record = self._canonical_record(repository_id=999)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._state_checkout(Path(tmp) / "state", record)
+            with self.assertRaisesRegex(HesabgarIssueLeaseError, "cross-project"):
+                _validate_canonical_inbox(root, task=task(), binding=binding(), issue_number=81)
+
+    def test_canonical_inbox_fixture_rejects_wrong_branch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._state_checkout(Path(tmp) / "state", self._canonical_record(), branch="main")
+            with self.assertRaisesRegex(HesabgarIssueLeaseError, "must be on task-inbox"):
+                _validate_canonical_inbox(root, task=task(), binding=binding(), issue_number=81)
+
+    def test_registry_snapshot_fixture_accepts_identical_schema_and_manifest_digests(self):
+        trusted = manifest("active")
+        digest = manifest_digest(trusted)
+        b = binding()
+        b["manifest_sha256"] = digest
+        with (
+            patch("tools.hesabgar_jet_ai.github_issue_lease_command.load_project_configuration",
+                  side_effect=[(1, [trusted]), (1, [trusted])]),
+        ):
+            _validate_state_snapshot("/trusted/code", "/trusted/state", b)
+
+    def test_registry_snapshot_fixture_rejects_schema_drift(self):
+        trusted = manifest("active")
+        b = binding()
+        with (
+            patch("tools.hesabgar_jet_ai.github_issue_lease_command.load_project_configuration",
+                  side_effect=[(1, [trusted]), (2, [trusted])]),
+        ):
+            with self.assertRaisesRegex(HesabgarIssueLeaseError, "snapshot is stale"):
+                _validate_state_snapshot("/trusted/code", "/trusted/state", b)
 
     def test_active_claim_stops_before_transport_when_inbox_is_not_eligible(self):
         with (

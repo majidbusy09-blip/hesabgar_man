@@ -36,3 +36,7 @@ Manually test installation, calculator modes, finance calculations, check remind
 
 ## Additional pre-lease safety gate — 2026-12-04
 Hesabgar PR #66 adds a mandatory preflight before the shared lease transport: the writable task-inbox schema and full manifest digest set must match pinned central code, and the exact canonical inbox record must be eligible and bound to the same project/repository/manifest/task/Issue. Queue/session state must be valid for claim, renew, or release. This closes the orphaned-lock risk where a lease could previously be acquired before session preparation discovered a stale or ineligible inbox. Exact-head suite: 33 tests passed. This does not activate the project or claim a real lease.
+
+
+## Next readiness gate — 2026-12-05
+The Android APK/AAB build is now verified successful on main (run 47424408194), and both artifacts are retained by Actions. Do not equate this with a published release or manual device acceptance. Remaining before activation: an authorized maintainer must attest branch protections/rulesets and the least-privilege scope of `JET_AI_CONTROL_PLANE_WRITE_TOKEN`; then obtain separate explicit approval for a controlled active-path smoke test. Keep lifecycle `registered` until those gates are satisfied.

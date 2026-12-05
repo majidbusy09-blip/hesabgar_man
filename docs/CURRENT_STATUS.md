@@ -170,3 +170,13 @@
 - Current main: `d8b709246430be92cec8905d517f8236f0ecd22b`; application source remains `b140ddc4e9117ab47efd358cda330fe100e85192`; version `1.0.12+13`; Flutter `3.50.1`.
 - Latest Android build run [47467412750](https://github.com/majidbusy09-blip/hesabgar_man/actions/runs/47467412750) passed; retained artifacts: APK 31,278,226 bytes and AAB 64,262,077 bytes. Manual Release job skipped. Owner installation/operation acceptance was confirmed separately.
 - Remaining activation gates are external branch-protection/ruleset attestation, least-privilege credential verification, and separate approval for a controlled active-path smoke test. Lifecycle remains `registered`.
+
+
+## Read-only activation-boundary recheck — 2026-12-05
+- Current Hesabgar main: `84ffbf78bc456ac56605ad7d0552980c1f7f6557`; control-plane main: `cbd9fcd3f94135b5b64c4a044017fbc9ef324734`.
+- Compared the complete current schema, global registry, and both project manifests between control-plane `main` and `task-inbox`. All four tracked inputs are byte-identical (same Git blob SHAs): schema `9a21d197764564989f88fdc9c2c204c5a97752db`; Hesabgar manifest `06ea4ac0ade65456da46cdd5c8f56240cc9c754a`; JET VPN manifest `e09fa16a2435907dc5c21257e5fdeaa97b655bb3`; registry `825f1a93ad932e327b6c2356d01628ba5989ac29`.
+- Both central project lifecycles remain `registered`. Hesabgar Issue #49 inbox record remains `awaiting_activation`, `implementation_eligible=false`, with all execution flags false and no session. No Hesabgar lease-lock branch was found.
+- Caller token boundaries were inspected: the repository-scoped `GITHUB_TOKEN` is used by the shared lease transport to write the lease ref in the Hesabgar repository; `JET_AI_CONTROL_PLANE_WRITE_TOKEN` is used for pinned central-code and writable `task-inbox` checkouts. Workflow permissions are `contents: write` and `issues: write`, matching lease-ref and Issue-comment actions. This confirms wiring intent, not the actual PAT's configured scope.
+- Branch-protection/ruleset settings remain unverified because the connected GitHub integration receives HTTP 403 for those settings. Secret values/metadata are not readable, so the presence and least-privilege scope of `JET_AI_CONTROL_PLANE_WRITE_TOKEN` cannot be independently attested.
+- No lifecycle change, real lease, active session, model invocation, source execution, patch application, release, or deployment occurred.
+- Next: obtain an authorized maintainer's branch-protection/ruleset attestation and verify the central credential is restricted to the required central repository permissions. Only after those checks may the owner separately approve one controlled active-path smoke test.

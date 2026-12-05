@@ -159,3 +159,14 @@
 - The owner did not provide device model, Android version, build identifier installed, or a feature-by-feature test report; none is inferred here.
 - This closes manual installation/operation acceptance only. It does not publish a release or authorize lifecycle activation, a real lease, patch application, or deployment.
 - Next technical gate remains the local-only full session-delivery/task-session/persistence integration harness. Prior unmerged test attempts (#63/#64) must be inspected and corrected; the available full-integration branch test still patches the central task-session and persistence functions, so it is not true end-to-end integration evidence.
+
+
+## Full local session-delivery integration — 2026-12-05
+- Hesabgar PR [#72](https://github.com/majidbusy09-blip/hesabgar_man/pull/72) merged as `d8b709246430be92cec8905d517f8236f0ecd22b`; this adds two real local integration tests and changes no application source.
+- Exact-head adapter run [47468887871](https://github.com/majidbusy09-blip/hesabgar_man/actions/runs/47468887871) passed all 41 tests. The new tests call the actual `prepare_and_persist_session`, central `prepare_human_task_session`, and central `persist_task_session_state` functions.
+- Success-path evidence: temporary project/state repositories, local bare remote, canonical inbox status `in_progress`, immutable handoff/audit records, direct-child persistence commit, fast-forward-only push, and unchanged project source HEAD.
+- Concurrency-failure evidence: an independent local writer advances the bare remote; actual persistence rejects the non-fast-forward update, and the caller creates a verified recovery bundle. No force-push or rebase is performed.
+- No GitHub API calls, live lease, lifecycle activation, model invocation, source execution, patch application, release, or deployment occurred.
+- Current main: `d8b709246430be92cec8905d517f8236f0ecd22b`; application source remains `b140ddc4e9117ab47efd358cda330fe100e85192`; version `1.0.12+13`; Flutter `3.50.1`.
+- Latest Android build run [47467412750](https://github.com/majidbusy09-blip/hesabgar_man/actions/runs/47467412750) passed; retained artifacts: APK 31,278,226 bytes and AAB 64,262,077 bytes. Manual Release job skipped. Owner installation/operation acceptance was confirmed separately.
+- Remaining activation gates are external branch-protection/ruleset attestation, least-privilege credential verification, and separate approval for a controlled active-path smoke test. Lifecycle remains `registered`.

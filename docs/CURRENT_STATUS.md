@@ -150,3 +150,12 @@
 - Current main: `9868863a58da0c74855e087e3e8fe9b8eafb0112`; app source remains `b140ddc4e9117ab47efd358cda330fe100e85192`; version `1.0.12+13`.
 - Build run [47424408194](https://github.com/majidbusy09-blip/hesabgar_man/actions/runs/47424408194) previously produced both APK/AAB artifacts successfully; this test-only change does not modify app source. A newer main workflow is running after the documentation/test updates.
 - No active lifecycle, real lease, model call, source execution, release, or deployment occurred.
+
+
+## Owner-confirmed Android acceptance — 2026-12-05
+- Owner confirmation: installation and application operation are accepted.
+- Latest main build run [47467412750](https://github.com/majidbusy09-blip/hesabgar_man/actions/runs/47467412750) completed successfully; build job passed and the manual-approval GitHub Release job was skipped.
+- Current main at this checkpoint: `1514bd1bba6bd658332f3c3fb873b796123793fd`; application source remains `b140ddc4e9117ab47efd358cda330fe100e85192`; version `1.0.12+13`; Flutter `3.50.1`.
+- The owner did not provide device model, Android version, build identifier installed, or a feature-by-feature test report; none is inferred here.
+- This closes manual installation/operation acceptance only. It does not publish a release or authorize lifecycle activation, a real lease, patch application, or deployment.
+- Next technical gate remains the local-only full session-delivery/task-session/persistence integration harness. Prior unmerged test attempts (#63/#64) must be inspected and corrected; the available full-integration branch test still patches the central task-session and persistence functions, so it is not true end-to-end integration evidence.

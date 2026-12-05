@@ -31,6 +31,7 @@ class CentralWorkflowDelegationTests(unittest.TestCase):
         self.assertIn("needs['lease-command'].outputs.session_artifact_name", workflow)
         self.assertIn("JET_AI_CONTROL_PLANE_WRITE_TOKEN: ${{ secrets.JET_AI_CONTROL_PLANE_WRITE_TOKEN }}", workflow)
         self.assertIn("path: central-state", workflow)
+        self.assertIn("persist-credentials: false", workflow)
         self.assertNotIn("python -m tools.hesabgar_jet_ai.session_delivery", workflow)
         self.assertIn('json.dumps(source, ensure_ascii=False, sort_keys=True) + "\\n"', workflow)
         self.assertIn('output.write("artifact_name=" + os.environ["ARTIFACT_NAME"] + "\\n")', workflow)

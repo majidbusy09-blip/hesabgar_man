@@ -47,3 +47,11 @@ undefined
 - Added temporary local Git repositories to exercise the actual canonical inbox and central registry validators; no network or live lease transport is involved.
 - Exact-head workflow run `47467300846` passed 39 tests.
 - No app source/version, workflow permissions, lifecycle, signing, or release changes. No real lease or model call.
+
+
+## 2026-12-05 — Real local session-delivery integration verified (PR #72)
+- Added `test_session_delivery_integration.py`; exact-head CI run [47468887871](https://github.com/majidbusy09-blip/hesabgar_man/actions/runs/47468887871) passed all 41 tests.
+- The new integration suite invokes the real Hesabgar session-delivery function and the pinned central task-session and persistence functions. It does not mock those central operations.
+- Success fixture: active synthetic manifest, exact lease base, temporary project/state Git repositories, local bare remote, inbox transition, immutable handoff/audit records, and successful fast-forward persistence.
+- Race fixture: independent local writer advances the bare remote; real persistence rejects the stale non-fast-forward push; a verified Git recovery bundle preserves the unpushed state commit.
+- No GitHub API, real lease, model, app code execution, patch application, activation, release, or deployment.

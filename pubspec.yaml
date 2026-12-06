@@ -57,3 +57,5 @@ flutter:
           weight: 500
         - asset: assets/fonts/Vazirmatn-Bold.ttf
           weight: 700
+
+# CI: retrigger PR APK build after enabling pull_request workflow

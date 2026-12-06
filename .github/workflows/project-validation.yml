@@ -3,26 +3,8 @@ name: Hesabgar - Flutter Validation
 on:
   push:
     branches: [main, build-intake-20261130]
-    paths:
-      - "lib/**"
-      - "test/**"
-      - "pubspec.yaml"
-      - "pubspec.lock"
-      - "analysis_options.yaml"
-      - "assets/**"
-      - ".github/workflows/project-validation.yml"
-      - ".github/workflows/build.yml"
   pull_request:
     branches: [main]
-    paths:
-      - "lib/**"
-      - "test/**"
-      - "pubspec.yaml"
-      - "pubspec.lock"
-      - "analysis_options.yaml"
-      - "assets/**"
-      - ".github/workflows/project-validation.yml"
-      - ".github/workflows/build.yml"
   workflow_dispatch:
 
 permissions:

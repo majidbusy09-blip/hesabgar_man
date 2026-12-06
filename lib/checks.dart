@@ -1001,7 +1001,7 @@ class _ChecksScreenState extends State<ChecksScreen>
                     fontFamily: 'Vazirmatn',
                     fontWeight: FontWeight.w900,
                     fontSize: 20)),
-            Text(sum,
+            Text('$sum ت',
                 style: TextStyle(
                     fontFamily: 'Vazirmatn',
                     fontSize: 12,
@@ -1399,7 +1399,7 @@ class _CheckFormPageState extends State<CheckFormPage> {
               ? Stack(
                   fit: StackFit.expand,
                   children: [
-                    Image.file(File(path), fit: BoxFit.cover),
+                    Image.file(File(path!), fit: BoxFit.cover),
                     Align(
                       alignment: Alignment.bottomCenter,
                       child: Container(

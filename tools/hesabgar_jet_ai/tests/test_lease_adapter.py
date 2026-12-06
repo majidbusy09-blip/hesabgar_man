@@ -142,7 +142,7 @@ class HesabgarBindingTests(unittest.TestCase):
                 "default_branch": DEFAULT_BRANCH,
             },
         )
-        self.assertEqual(resolved_manifest["lifecycle"], "registered")
+        self.assertEqual(resolved_manifest["lifecycle"], "active")
         self.assertEqual(resolved_binding, binding())
 
     def test_cross_project_binding_is_rejected(self):

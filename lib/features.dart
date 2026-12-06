@@ -106,10 +106,16 @@ class CalcNum {
   static String plainNumber(double value) {
     if (value.isNaN || value.isInfinite) return '0';
     if (value == 0) return '0';
+    final abs = value.abs();
     final nearest = value.roundToDouble();
-    if ((value - nearest).abs() < _intEps && value.abs() < 1e15) {
+    // مقادیر بسیار کوچک نباید به‌خاطر epsilon به صفر گرد شوند.
+    if (abs >= _sciLow &&
+        (value - nearest).abs() < _intEps &&
+        abs < 1e15) {
       return nearest.toInt().toString();
     }
+    // برای عبارت داخلی، نمایش ده‌دهی کامل حفظ می‌شود تا مقدار کوچک صفر نشود.
+    if (abs < _sciLow) return _expandExponential(value.toString());
     var s = value.toStringAsFixed(12);
     if (s.contains('.')) {
       s = s.replaceAll(RegExp(r'0+$'), '');
@@ -126,7 +132,9 @@ class CalcNum {
     final abs = value.abs();
 
     final nearest = value.roundToDouble();
-    if ((value - nearest).abs() < _intEps && abs < 1e15) {
+    if (abs >= _sciLow &&
+        (value - nearest).abs() < _intEps &&
+        abs < 1e15) {
       return groupDigits(nearest.toInt().toString());
     }
 
@@ -140,6 +148,33 @@ class CalcNum {
       s = s.replaceAll(RegExp(r'\.$'), '');
     }
     return groupDigits(s);
+  }
+
+  /// نماد علمی را برای عبارت داخلی به رشته ده‌دهی بدون افت مقدار تبدیل می‌کند.
+  static String _expandExponential(String input) {
+    final match = RegExp(r'^(-?)(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$').firstMatch(input);
+    if (match == null) return input;
+
+    final sign = match.group(1) ?? '';
+    final integer = match.group(2)!;
+    final fraction = match.group(3) ?? '';
+    final exponent = int.parse(match.group(4)!);
+    final digits = '$integer$fraction';
+    final decimalIndex = integer.length + exponent;
+
+    late String expanded;
+    if (decimalIndex <= 0) {
+      expanded = '0.${List.filled(-decimalIndex, '0').join()}$digits';
+    } else if (decimalIndex >= digits.length) {
+      expanded = '$digits${List.filled(decimalIndex - digits.length, '0').join()}';
+    } else {
+      expanded = '${digits.substring(0, decimalIndex)}.${digits.substring(decimalIndex)}';
+    }
+    if (expanded.contains('.')) {
+      expanded = expanded.replaceAll(RegExp(r'0+$'), '');
+      expanded = expanded.replaceAll(RegExp(r'\.$'), '');
+    }
+    return '$sign$expanded';
   }
 
   static String _scientific(double value) {

@@ -7,11 +7,11 @@ ROOT = Path(__file__).resolve().parents[3]
 LEASE_WORKFLOW = ROOT / ".github/workflows/hesabgar-agent-lease-commands.yml"
 INTAKE_WORKFLOW = ROOT / ".github/workflows/agent-task-intake.yml"
 ADAPTER_WORKFLOW = ROOT / ".github/workflows/hesabgar-agent-adapter.yml"
-CENTRAL_SESSION_SHA = "6a53af4f843ca1fdfc571f39b10f0f0b22ace4bc"
-PUBLIC_INTAKE_SHA = "fcac754db0015d66394691f9964b818572fe29ed"
+CENTRAL_SESSION_SHA = "317c5ae06d9b23e600211e2c23fb1394142a5e2a"
+PUBLIC_INTAKE_SHA = "eaf1533409d9c47ce3a6527be8598c886bfe5360"
 CENTRAL_SESSION = (
-    "majidbusy09-blip/project-control-plane/.github/workflows/"
-    "session-delivery-reusable.yml@" + CENTRAL_SESSION_SHA
+    "majidbusy09-blip/jetconfig-vpn/.github/workflows/"
+    "session-delivery-gateway.yml@" + "eaf1533409d9c47ce3a6527be8598c886bfe5360"
 )
 PUBLIC_INTAKE = (
     "majidbusy09-blip/jetconfig-vpn/.github/workflows/"
@@ -20,7 +20,7 @@ PUBLIC_INTAKE = (
 
 
 class CentralWorkflowDelegationTests(unittest.TestCase):
-    def test_lease_workflow_delegates_verified_sessions_to_central_workflow(self):
+    def test_lease_workflow_delegates_verified_sessions_to_public_gateway(self):
         workflow = LEASE_WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("outputs:", workflow)
         self.assertIn("session_artifact_name:", workflow)

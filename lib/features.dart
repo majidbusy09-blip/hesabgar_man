@@ -1673,6 +1673,118 @@ class CompoundSystems {
   ];
 }
 
+
+// ---------- اختلاف دو تاریخ (سال / ماه / روز) ----------
+class DateDiffResult {
+  final DateTime from;
+  final DateTime to;
+  final int years;
+  final int months;
+  final int days;
+  final int totalDays;
+  /// true اگر تاریخ دوم بعد از اول باشد (آینده نسبت به اول)
+  final bool forward;
+
+  const DateDiffResult({
+    required this.from,
+    required this.to,
+    required this.years,
+    required this.months,
+    required this.days,
+    required this.totalDays,
+    required this.forward,
+  });
+
+  bool get isSameDay => totalDays == 0;
+
+  String get durationLabel {
+    if (isSameDay) return 'همان روز';
+    final parts = <String>[];
+    if (years > 0) parts.add('$years سال');
+    if (months > 0) parts.add('$months ماه');
+    if (days > 0 || parts.isEmpty) parts.add('$days روز');
+    return parts.join(' و ');
+  }
+}
+
+class DateDiffLogic {
+  DateDiffLogic._();
+
+  static DateTime dateOnly(DateTime d) =>
+      DateTime(d.year, d.month, d.day, 12);
+
+  /// اختلاف تقویمی سال/ماه/روز + مجموع روزها
+  static DateDiffResult between(DateTime a, DateTime b) {
+    var from = dateOnly(a);
+    var to = dateOnly(b);
+    var forward = !to.isBefore(from);
+    if (!forward) {
+      final t = from;
+      from = to;
+      to = t;
+    }
+
+    var years = to.year - from.year;
+    var months = to.month - from.month;
+    var days = to.day - from.day;
+
+    if (days < 0) {
+      months -= 1;
+      final prevMonth = DateTime(to.year, to.month, 0); // آخرین روز ماه قبل
+      days += prevMonth.day;
+    }
+    if (months < 0) {
+      years -= 1;
+      months += 12;
+    }
+
+    final totalDays = to.difference(from).inDays;
+    return DateDiffResult(
+      from: dateOnly(a),
+      to: dateOnly(b),
+      years: years,
+      months: months,
+      days: days,
+      totalDays: totalDays,
+      forward: forward,
+    );
+  }
+
+  static String formatJalali(DateTime d) {
+    final j = Jalali.fromDateTime(d);
+    return '${j.day} ${j.monthName} ${j.year}';
+  }
+
+  static String formatGregorian(DateTime d) {
+    const months = [
+      'ژانویه',
+      'فوریه',
+      'مارس',
+      'آوریل',
+      'مه',
+      'ژوئن',
+      'ژوئیه',
+      'اوت',
+      'سپتامبر',
+      'اکتبر',
+      'نوامبر',
+      'دسامبر',
+    ];
+    return '${d.day} ${months[d.month - 1]} ${d.year}';
+  }
+
+  static String formatHijri(DateTime d) {
+    final h = HijriDate.fromGregorian(d);
+    return '${h.day} ${h.monthName} ${h.year}';
+  }
+
+  static String multiCalendarLine(DateTime d) {
+    return 'شمسی: ${formatJalali(d)}\n'
+        'میلادی: ${formatGregorian(d)}\n'
+        'قمری: ${formatHijri(d)}';
+  }
+}
+
 // ---------- features/compound/presentation/compound_screen.dart ----------
 class CompoundScreen extends StatefulWidget {
   const CompoundScreen({super.key});
@@ -1682,19 +1794,61 @@ class CompoundScreen extends StatefulWidget {
 }
 
 class _CompoundScreenState extends State<CompoundScreen> {
+  /// 0 = جمع/تفریق مرکب ، 1 = اختلاف تاریخ
+  int _mode = 0;
+
   late CompoundSystem _system;
-  bool _isAdd = true; // true=جمع false=تفریق
+  bool _isAdd = true;
 
   late List<TextEditingController> _a;
   late List<TextEditingController> _b;
   CompoundResult? _result;
   String? _error;
 
+  // ---- اختلاف تاریخ ----
+  /// jalali | gregorian | hijri
+  String _calType = 'jalali';
+  final _fromY = TextEditingController();
+  final _fromM = TextEditingController();
+  final _fromD = TextEditingController();
+  final _toY = TextEditingController();
+  final _toM = TextEditingController();
+  final _toD = TextEditingController();
+  DateDiffResult? _dateDiff;
+  String? _dateError;
+
+  static const _gMonths = [
+    'ژانویه',
+    'فوریه',
+    'مارس',
+    'آوریل',
+    'مه',
+    'ژوئن',
+    'ژوئیه',
+    'اوت',
+    'سپتامبر',
+    'اکتبر',
+    'نوامبر',
+    'دسامبر',
+  ];
+
   @override
   void initState() {
     super.initState();
     _system = CompoundSystems.all.first;
     _initControllers();
+    _seedDateDefaults();
+  }
+
+  void _seedDateDefaults() {
+    final now = DateTime.now();
+    final j = Jalali.fromDateTime(now);
+    _fromY.text = '1385';
+    _fromM.text = '1';
+    _fromD.text = '24';
+    _toY.text = '${j.year}';
+    _toM.text = '${j.month}';
+    _toD.text = '${j.day}';
   }
 
   void _initControllers() {
@@ -1709,6 +1863,9 @@ class _CompoundScreenState extends State<CompoundScreen> {
   @override
   void dispose() {
     for (final c in [..._a, ..._b]) {
+      c.dispose();
+    }
+    for (final c in [_fromY, _fromM, _fromD, _toY, _toM, _toD]) {
       c.dispose();
     }
     super.dispose();
@@ -1735,7 +1892,6 @@ class _CompoundScreenState extends State<CompoundScreen> {
     try {
       final a = _read(_a);
       final b = _read(_b);
-      // نرمال‌سازی ساده: اگر دقیقه=90 → خطا نمی‌دهیم، الگوریتم خودش carry می‌کند در نتیجه
       final res = _isAdd ? _system.add(a, b) : _system.subtract(a, b);
       setState(() {
         _result = res;
@@ -1750,13 +1906,114 @@ class _CompoundScreenState extends State<CompoundScreen> {
   }
 
   void _clear() {
-    for (final c in [..._a, ..._b]) {
-      c.text = '0';
+    if (_mode == 0) {
+      for (final c in [..._a, ..._b]) {
+        c.text = '0';
+      }
+      setState(() {
+        _result = null;
+        _error = null;
+      });
+    } else {
+      _seedDateDefaults();
+      setState(() {
+        _dateDiff = null;
+        _dateError = null;
+      });
+    }
+  }
+
+  DateTime? _parseDate(String y, String m, String d) {
+    final yi = NumFmt.parse(y).round();
+    final mi = NumFmt.parse(m).round();
+    final di = NumFmt.parse(d).round();
+    if (yi <= 0 || mi < 1 || mi > 12 || di < 1 || di > 31) return null;
+    try {
+      if (_calType == 'jalali') {
+        final j = Jalali(yi, mi, di);
+        if (j.year != yi || j.month != mi || j.day != di || di > j.monthLength) {
+          return null;
+        }
+        return j.toDateTime();
+      }
+      if (_calType == 'hijri') {
+        if (di > 30) return null;
+        final hijri = HijriDate(yi, mi, di);
+        final date = hijri.toDateTime();
+        final normalized = HijriDate.fromGregorian(date);
+        if (normalized.year != yi || normalized.month != mi || normalized.day != di) {
+          return null;
+        }
+        return date;
+      }
+      // Gregorian DateTime normalizes invalid dates, so verify the round-trip.
+      final gregorian = DateTime(yi, mi, di, 12);
+      if (gregorian.year != yi || gregorian.month != mi || gregorian.day != di) {
+        return null;
+      }
+      return gregorian;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _calcDateDiff() {
+    final from = _parseDate(_fromY.text, _fromM.text, _fromD.text);
+    final to = _parseDate(_toY.text, _toM.text, _toD.text);
+    if (from == null || to == null) {
+      setState(() {
+        _dateDiff = null;
+        _dateError = 'تاریخ‌ها را درست وارد کنید (سال / ماه / روز).';
+      });
+      return;
     }
     setState(() {
-      _result = null;
-      _error = null;
+      _dateError = null;
+      _dateDiff = DateDiffLogic.between(from, to);
     });
+  }
+
+  void _setCalType(String t) {
+    if (t == _calType) return;
+    // تبدیل تقریبی مقادیر فعلی به تقویم جدید تا فیلدها خالی نشوند
+    final from = _parseDate(_fromY.text, _fromM.text, _fromD.text);
+    final to = _parseDate(_toY.text, _toM.text, _toD.text);
+    setState(() {
+      _calType = t;
+      if (from != null) _fillDateCtrls(from, _fromY, _fromM, _fromD);
+      if (to != null) _fillDateCtrls(to, _toY, _toM, _toD);
+      _dateDiff = null;
+      _dateError = null;
+    });
+  }
+
+  void _fillDateCtrls(
+    DateTime dt,
+    TextEditingController y,
+    TextEditingController m,
+    TextEditingController d,
+  ) {
+    if (_calType == 'jalali') {
+      final j = Jalali.fromDateTime(dt);
+      y.text = '${j.year}';
+      m.text = '${j.month}';
+      d.text = '${j.day}';
+    } else if (_calType == 'hijri') {
+      final h = HijriDate.fromGregorian(dt);
+      y.text = '${h.year}';
+      m.text = '${h.month}';
+      d.text = '${h.day}';
+    } else {
+      y.text = '${dt.year}';
+      m.text = '${dt.month}';
+      d.text = '${dt.day}';
+    }
+  }
+
+  List<String> get _monthNames {
+    if (_calType == 'jalali') return Jalali.monthNames;
+    if (_calType == 'hijri') return HijriDate.monthNames;
+    return _gMonths;
   }
 
   @override
@@ -1765,7 +2022,7 @@ class _CompoundScreenState extends State<CompoundScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('جمع و تفریق مرکب'),
+        title: Text(_mode == 0 ? 'جمع و تفریق مرکب' : 'اختلاف تاریخ'),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -1777,163 +2034,462 @@ class _CompoundScreenState extends State<CompoundScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // توضیح
-          Card(
-            color: scheme.primaryContainer.withValues(alpha: 0.35),
-            child: const Padding(
-              padding: EdgeInsets.all(12),
-              child: Text(
-                'اعداد مرکب از چند واحد ساخته می‌شوند؛ مثل ۲ ساعت و ۳۰ دقیقه. اینجا مثل درس ریاضی مدرسه جمع و تفریق می‌کنی و نتیجه با واحدهای درست نشان داده می‌شود.',
-                style: TextStyle(fontFamily: 'Vazirmatn', fontSize: 13, height: 1.5),
+          SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(
+                value: 0,
+                label: Text('اعداد مرکب',
+                    style: TextStyle(fontFamily: 'Vazirmatn', fontSize: 13)),
+                icon: Icon(Icons.functions, size: 18),
               ),
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // نوع واحد
-          SizedBox(
-            height: 48,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: CompoundSystems.all.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (context, i) {
-                final s = CompoundSystems.all[i];
-                final selected = s.id == _system.id;
-                return ChoiceChip(
-                  label: Text('${s.emoji} ${s.title}',
-                      style: TextStyle(
-                        fontFamily: 'Vazirmatn',
-                        fontSize: 13,
-                        color: selected ? scheme.onPrimary : null,
-                      )),
-                  selected: selected,
-                  selectedColor: scheme.primary,
-                  onSelected: (_) => _changeSystem(s),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // عدد اول
-          _numberCard('عدد اول', _a, scheme),
-          const SizedBox(height: 12),
-
-          // عملگر
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              ChoiceChip(
-                label: const Text('＋  جمع',
-                    style: TextStyle(fontFamily: 'Vazirmatn')),
-                selected: _isAdd,
-                selectedColor: scheme.primary,
-                labelStyle: TextStyle(
-                  color: _isAdd ? scheme.onPrimary : null,
-                  fontFamily: 'Vazirmatn',
-                ),
-                onSelected: (_) => setState(() => _isAdd = true),
-              ),
-              const SizedBox(width: 12),
-              ChoiceChip(
-                label: const Text('−  تفریق',
-                    style: TextStyle(fontFamily: 'Vazirmatn')),
-                selected: !_isAdd,
-                selectedColor: scheme.secondary,
-                labelStyle: TextStyle(
-                  color: !_isAdd ? scheme.onSecondary : null,
-                  fontFamily: 'Vazirmatn',
-                ),
-                onSelected: (_) => setState(() => _isAdd = false),
+              ButtonSegment(
+                value: 1,
+                label: Text('اختلاف تاریخ',
+                    style: TextStyle(fontFamily: 'Vazirmatn', fontSize: 13)),
+                icon: Icon(Icons.date_range, size: 18),
               ),
             ],
+            selected: {_mode},
+            onSelectionChanged: (s) {
+              setState(() => _mode = s.first);
+            },
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
+          if (_mode == 0) ..._buildCompoundBody(scheme) else ..._buildDateDiffBody(scheme),
+        ],
+      ),
+    );
+  }
 
-          // عدد دوم
-          _numberCard('عدد دوم', _b, scheme),
-          const SizedBox(height: 20),
-
-          FilledButton.icon(
-            onPressed: _calculate,
-            icon: const Icon(Icons.calculate),
-            label: const Text('محاسبه',
-                style: TextStyle(fontFamily: 'Vazirmatn', fontSize: 16)),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
+  List<Widget> _buildCompoundBody(ColorScheme scheme) {
+    return [
+      Card(
+        color: scheme.primaryContainer.withValues(alpha: 0.35),
+        child: const Padding(
+          padding: EdgeInsets.all(12),
+          child: Text(
+            'اعداد مرکب از چند واحد ساخته می‌شوند؛ مثل ۲ ساعت و ۳۰ دقیقه. اینجا مثل درس ریاضی مدرسه جمع و تفریق می‌کنی و نتیجه با واحدهای درست نشان داده می‌شود.',
+            style: TextStyle(fontFamily: 'Vazirmatn', fontSize: 13, height: 1.5),
+          ),
+        ),
+      ),
+      const SizedBox(height: 12),
+      SizedBox(
+        height: 48,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: CompoundSystems.all.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          itemBuilder: (context, i) {
+            final s = CompoundSystems.all[i];
+            final selected = s.id == _system.id;
+            return ChoiceChip(
+              label: Text('${s.emoji} ${s.title}',
+                  style: TextStyle(
+                    fontFamily: 'Vazirmatn',
+                    fontSize: 13,
+                    color: selected ? scheme.onPrimary : null,
+                  )),
+              selected: selected,
+              selectedColor: scheme.primary,
+              onSelected: (_) => _changeSystem(s),
+            );
+          },
+        ),
+      ),
+      const SizedBox(height: 16),
+      _numberCard('عدد اول', _a, scheme),
+      const SizedBox(height: 12),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          ChoiceChip(
+            label: const Text('＋  جمع',
+                style: TextStyle(fontFamily: 'Vazirmatn')),
+            selected: _isAdd,
+            selectedColor: scheme.primary,
+            labelStyle: TextStyle(
+              color: _isAdd ? scheme.onPrimary : null,
+              fontFamily: 'Vazirmatn',
+            ),
+            onSelected: (_) => setState(() => _isAdd = true),
+          ),
+          const SizedBox(width: 12),
+          ChoiceChip(
+            label: const Text('−  تفریق',
+                style: TextStyle(fontFamily: 'Vazirmatn')),
+            selected: !_isAdd,
+            selectedColor: scheme.primary,
+            labelStyle: TextStyle(
+              color: !_isAdd ? scheme.onPrimary : null,
+              fontFamily: 'Vazirmatn',
+            ),
+            onSelected: (_) => setState(() => _isAdd = false),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      _numberCard('عدد دوم', _b, scheme),
+      const SizedBox(height: 16),
+      FilledButton.icon(
+        onPressed: _calculate,
+        icon: const Icon(Icons.calculate_outlined),
+        label: const Text('محاسبه',
+            style: TextStyle(fontFamily: 'Vazirmatn', fontSize: 16)),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(48),
+        ),
+      ),
+      if (_error != null) ...[
+        const SizedBox(height: 12),
+        Text(_error!,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontFamily: 'Vazirmatn', color: scheme.error)),
+      ],
+      if (_result != null) ...[
+        const SizedBox(height: 16),
+        Card(
+          color: scheme.secondaryContainer.withValues(alpha: 0.45),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                Text(
+                  _isAdd ? 'نتیجه جمع' : 'نتیجه تفریق',
+                  style: TextStyle(
+                    fontFamily: 'Vazirmatn',
+                    fontSize: 13,
+                    color: scheme.onSurface.withValues(alpha: 0.65),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _system.format(_result!.values, negative: _result!.negative),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'Vazirmatn',
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: scheme.primary,
+                  ),
+                ),
+              ],
             ),
           ),
+        ),
+      ],
+      const SizedBox(height: 12),
+      Text(
+        _exampleHint(),
+        style: TextStyle(
+          fontFamily: 'Vazirmatn',
+          fontSize: 12,
+          color: scheme.onSurface.withValues(alpha: 0.5),
+        ),
+      ),
+    ];
+  }
 
-          if (_error != null) ...[
-            const SizedBox(height: 16),
-            Text(_error!,
-                textAlign: TextAlign.center,
+  List<Widget> _buildDateDiffBody(ColorScheme scheme) {
+    return [
+      Card(
+        color: scheme.primaryContainer.withValues(alpha: 0.35),
+        child: const Padding(
+          padding: EdgeInsets.all(12),
+          child: Text(
+            'دو تاریخ را وارد کنید تا اختلاف به‌صورت سال، ماه و روز محاسبه شود. ورودی می‌تواند شمسی، میلادی یا قمری باشد؛ گزارش هر سه تقویم را نشان می‌دهد.',
+            style: TextStyle(fontFamily: 'Vazirmatn', fontSize: 13, height: 1.5),
+          ),
+        ),
+      ),
+      const SizedBox(height: 12),
+      Text(
+        'نوع تقویم ورودی',
+        style: TextStyle(
+          fontFamily: 'Vazirmatn',
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: scheme.onSurface.withValues(alpha: 0.75),
+        ),
+      ),
+      const SizedBox(height: 8),
+      SegmentedButton<String>(
+        segments: const [
+          ButtonSegment(
+              value: 'jalali',
+              label: Text('شمسی',
+                  style: TextStyle(fontFamily: 'Vazirmatn', fontSize: 12))),
+          ButtonSegment(
+              value: 'gregorian',
+              label: Text('میلادی',
+                  style: TextStyle(fontFamily: 'Vazirmatn', fontSize: 12))),
+          ButtonSegment(
+              value: 'hijri',
+              label: Text('قمری',
+                  style: TextStyle(fontFamily: 'Vazirmatn', fontSize: 12))),
+        ],
+        selected: {_calType},
+        onSelectionChanged: (s) => _setCalType(s.first),
+      ),
+      const SizedBox(height: 16),
+      _dateCard('تاریخ اول (مبدأ)', _fromY, _fromM, _fromD, scheme),
+      const SizedBox(height: 12),
+      _dateCard('تاریخ دوم (مقصد)', _toY, _toM, _toD, scheme),
+      const SizedBox(height: 16),
+      FilledButton.icon(
+        onPressed: _calcDateDiff,
+        icon: const Icon(Icons.timeline),
+        label: const Text('محاسبه اختلاف',
+            style: TextStyle(fontFamily: 'Vazirmatn', fontSize: 16)),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(48),
+        ),
+      ),
+      if (_dateError != null) ...[
+        const SizedBox(height: 12),
+        Text(
+          _dateError!,
+          textAlign: TextAlign.center,
+          style: TextStyle(fontFamily: 'Vazirmatn', color: scheme.error),
+        ),
+      ],
+      if (_dateDiff != null) ...[
+        const SizedBox(height: 16),
+        _dateDiffReport(scheme, _dateDiff!),
+      ],
+    ];
+  }
+
+  Widget _dateCard(
+    String title,
+    TextEditingController y,
+    TextEditingController m,
+    TextEditingController d,
+    ColorScheme scheme,
+  ) {
+    final months = _monthNames;
+    final mi = NumFmt.parse(m.text).round().clamp(1, 12);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title,
                 style: const TextStyle(
-                    fontFamily: 'Vazirmatn', color: Colors.red)),
-          ],
-
-          if (_result != null) ...[
-            const SizedBox(height: 20),
-            Card(
-              elevation: 2,
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  children: [
-                    Text(
-                      _isAdd ? 'حاصل جمع' : 'حاصل تفریق',
-                      style: TextStyle(
-                        fontFamily: 'Vazirmatn',
-                        color: scheme.primary,
-                        fontSize: 14,
-                      ),
+                    fontFamily: 'Vazirmatn',
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14)),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: TextField(
+                    controller: d,
+                    keyboardType: TextInputType.number,
+                    textAlign: TextAlign.center,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(
+                          RegExp(r'[0-9۰-۹٠-٩]')),
+                    ],
+                    style: const TextStyle(fontFamily: 'Vazirmatn'),
+                    decoration: const InputDecoration(
+                      labelText: 'روز',
+                      labelStyle: TextStyle(fontFamily: 'Vazirmatn'),
+                      border: OutlineInputBorder(),
+                      isDense: true,
                     ),
-                    const SizedBox(height: 10),
-                    Text(
-                      _system.format(_result!.values,
-                          negative: _result!.negative),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontFamily: 'Vazirmatn',
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    // نمایش ستونی واحدها
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      alignment: WrapAlignment.center,
-                      children: [
-                        for (var i = 0; i < _system.units.length; i++)
-                          Chip(
-                            label: Text(
-                              '${_result!.negative && _result!.values[i] > 0 ? '−' : ''}${_result!.values[i]} ${_system.units[i].name}',
-                              style: const TextStyle(fontFamily: 'Vazirmatn'),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
+                  ),
                 ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 5,
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      labelText: 'ماه',
+                      labelStyle: TextStyle(fontFamily: 'Vazirmatn'),
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                      contentPadding:
+                          EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<int>(
+                        value: mi,
+                        isExpanded: true,
+                        style: TextStyle(
+                          fontFamily: 'Vazirmatn',
+                          fontSize: 13,
+                          color: scheme.onSurface,
+                        ),
+                        items: [
+                          for (var i = 0; i < 12; i++)
+                            DropdownMenuItem(
+                              value: i + 1,
+                              child: Text(months[i],
+                                  style: const TextStyle(
+                                      fontFamily: 'Vazirmatn')),
+                            ),
+                        ],
+                        onChanged: (v) {
+                          if (v == null) return;
+                          setState(() => m.text = '$v');
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 4,
+                  child: TextField(
+                    controller: y,
+                    keyboardType: TextInputType.number,
+                    textAlign: TextAlign.center,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(
+                          RegExp(r'[0-9۰-۹٠-٩]')),
+                    ],
+                    style: const TextStyle(fontFamily: 'Vazirmatn'),
+                    decoration: const InputDecoration(
+                      labelText: 'سال',
+                      labelStyle: TextStyle(fontFamily: 'Vazirmatn'),
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _dateDiffReport(ColorScheme scheme, DateDiffResult r) {
+    final direction = r.isSameDay
+        ? 'هر دو تاریخ یک روز هستند'
+        : (r.forward
+            ? 'از تاریخ اول تا دوم این مدت گذشته / فاصله است'
+            : 'تاریخ دوم قبل از تاریخ اول است (فاصله به عقب)');
+
+    return Card(
+      elevation: 0,
+      color: scheme.secondaryContainer.withValues(alpha: 0.4),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'نتیجه اختلاف',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Vazirmatn',
+                fontSize: 13,
+                color: scheme.onSurface.withValues(alpha: 0.65),
               ),
             ),
-            const SizedBox(height: 12),
-            // مثال راهنما
+            const SizedBox(height: 8),
             Text(
-              _exampleHint(),
+              r.durationLabel,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Vazirmatn',
+                fontSize: 24,
+                fontWeight: FontWeight.w900,
+                color: scheme.primary,
+                height: 1.3,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'مجموع: ${r.totalDays} روز',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Vazirmatn',
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: scheme.onSurface.withValues(alpha: 0.8),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              direction,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'Vazirmatn',
                 fontSize: 12,
-                color: Colors.grey[600],
+                color: scheme.onSurface.withValues(alpha: 0.55),
+              ),
+            ),
+            const SizedBox(height: 14),
+            _calBlock(scheme, 'تاریخ اول', r.from),
+            const SizedBox(height: 10),
+            _calBlock(scheme, 'تاریخ دوم', r.to),
+            const SizedBox(height: 8),
+            Text(
+              'نگه‌داشتن روی متن = کپی',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Vazirmatn',
+                fontSize: 11,
+                color: scheme.onSurface.withValues(alpha: 0.4),
               ),
             ),
           ],
-          const SizedBox(height: 24),
-        ],
+        ),
+      ),
+    );
+  }
+
+  Widget _calBlock(ColorScheme scheme, String title, DateTime d) {
+    final text =
+        '$title\n${DateDiffLogic.multiCalendarLine(d)}';
+    return GestureDetector(
+      onLongPress: () async {
+        await Clipboard.setData(ClipboardData(text: text));
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('کپی شد',
+                style: TextStyle(fontFamily: 'Vazirmatn')),
+            duration: Duration(seconds: 1),
+          ),
+        );
+      },
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: scheme.outlineVariant),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title,
+                style: TextStyle(
+                  fontFamily: 'Vazirmatn',
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13,
+                  color: scheme.primary,
+                )),
+            const SizedBox(height: 6),
+            Text('شمسی: ${DateDiffLogic.formatJalali(d)}',
+                style: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 13)),
+            Text('میلادی: ${DateDiffLogic.formatGregorian(d)}',
+                style: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 13)),
+            Text('قمری: ${DateDiffLogic.formatHijri(d)}',
+                style: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 13)),
+          ],
+        ),
       ),
     );
   }
@@ -1974,28 +2530,24 @@ class _CompoundScreenState extends State<CompoundScreen> {
                       controller: ctrls[i],
                       keyboardType: TextInputType.number,
                       inputFormatters: [
-                        FilteringTextInputFormatter.allow(RegExp(r'[0-9۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩]')),
+                        FilteringTextInputFormatter.allow(
+                            RegExp(r'[0-9۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩]')),
                       ],
                       textAlign: TextAlign.center,
-                      // صفر پیش‌فرض با اولین لمس پاک می‌شود تا تایپ راحت باشد
                       onTap: () {
                         final c = ctrls[i];
-                        if (c.text == '0' || c.text == '۰' || c.text == '٠') {
+                        if (c.text == '0' ||
+                            c.text == '۰' ||
+                            c.text == '٠') {
                           c.clear();
                         }
                       },
-                      style: const TextStyle(
-                          fontFamily: 'Vazirmatn',
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold),
+                      style: const TextStyle(fontFamily: 'Vazirmatn'),
                       decoration: InputDecoration(
                         labelText: _system.units[i].name,
-                        labelStyle: const TextStyle(
-                            fontFamily: 'Vazirmatn', fontSize: 11),
-                        border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12)),
-                        contentPadding: const EdgeInsets.symmetric(
-                            vertical: 12, horizontal: 8),
+                        labelStyle: const TextStyle(fontFamily: 'Vazirmatn'),
+                        border: const OutlineInputBorder(),
+                        isDense: true,
                       ),
                     ),
                   ),
@@ -13623,6 +14175,9 @@ class HijriDate {
     'رجب', 'شعبان', 'رمضان', 'شوال', 'ذیقعده', 'ذیحجه',
   ];
 
+  String get monthName =>
+      (month >= 1 && month <= 12) ? monthNames[month - 1] : '$month';
+
   /// تقریب استاندارد تبدیل میلادی → قمری
   static HijriDate fromGregorian(DateTime dt) {
     final jd = _gregorianToJd(dt.year, dt.month, dt.day);
@@ -13633,15 +14188,25 @@ class HijriDate {
     final a = ((14 - m) ~/ 12);
     final y2 = y + 4800 - a;
     final m2 = m + 12 * a - 3;
-    return d + ((153 * m2 + 2) ~/ 5) + 365 * y2 + (y2 ~/ 4) - (y2 ~/ 100) + (y2 ~/ 400) - 32045;
+    return d +
+        ((153 * m2 + 2) ~/ 5) +
+        365 * y2 +
+        (y2 ~/ 4) -
+        (y2 ~/ 100) +
+        (y2 ~/ 400) -
+        32045;
   }
 
   static HijriDate _jdToHijri(int jd) {
     final l = jd - 1948440 + 10632;
     final n = ((l - 1) ~/ 10631);
     final l2 = l - 10631 * n + 354;
-    final j = ((10985 - l2) ~/ 5316) * ((50 * l2) ~/ 17719) + (l2 ~/ 5670) * ((43 * l2) ~/ 15238);
-    final l3 = l2 - ((30 - j) ~/ 15) * ((17719 * j) ~/ 50) - (j ~/ 16) * ((15238 * j) ~/ 43) + 29;
+    final j = ((10985 - l2) ~/ 5316) * ((50 * l2) ~/ 17719) +
+        (l2 ~/ 5670) * ((43 * l2) ~/ 15238);
+    final l3 = l2 -
+        ((30 - j) ~/ 15) * ((17719 * j) ~/ 50) -
+        (j ~/ 16) * ((15238 * j) ~/ 43) +
+        29;
     var m = (24 * l3) ~/ 709;
     var d = l3 - (709 * m) ~/ 24;
     var y = 30 * n + j - 30;
@@ -13651,8 +14216,37 @@ class HijriDate {
     return HijriDate(y, m, d);
   }
 
+  /// تبدیل قمری → میلادی (از طریق روز جولیان)
+  static int _hijriToJd(int y, int m, int d) {
+    return ((11 * y + 3) ~/ 30) +
+        354 * y +
+        30 * m -
+        ((m - 1) ~/ 2) +
+        d +
+        1948440 -
+        385;
+  }
+
+  static DateTime _jdToGregorian(int jd) {
+    final a = jd + 32044;
+    final b = ((4 * a + 3) ~/ 146097);
+    final c = a - ((146097 * b) ~/ 4);
+    final d = ((4 * c + 3) ~/ 1461);
+    final e = c - ((1461 * d) ~/ 4);
+    final m = ((5 * e + 2) ~/ 153);
+    final day = e - ((153 * m + 2) ~/ 5) + 1;
+    final month = m + 3 - 12 * (m ~/ 10);
+    final year = 100 * b + d - 4800 + (m ~/ 10);
+    return DateTime(year, month, day, 12);
+  }
+
+  DateTime toDateTime() {
+    final jd = _hijriToJd(year, month, day);
+    return _jdToGregorian(jd);
+  }
+
   @override
-  String toString() => '$day ${monthNames[month - 1]} $year';
+  String toString() => '$day $monthName $year';
 }
 
 class CalendarOccasion {
@@ -14831,7 +15425,7 @@ class GuideSection {
 /// راهنمای داخل اپ — با هر قابلیت جدید بخش‌ها را به‌روز کن
 class AppGuide {
   static const String title = 'راهنمای حسابگر من';
-  static const String versionLabel = '۱.۰.۱۲';
+  static const String versionLabel = '۱.۰.۱۳';
 
   /// متن ساده برای سازگاری با کدهای قدیمی (در صورت ارجاع)
   static String get body =>
@@ -15015,6 +15609,11 @@ class AppGuide {
           title: 'جمع و تفریق مرکب',
           body:
               'برای مقادیر چندبخشی (مثل ساعت و دقیقه) واحد را انتخاب کنید، مقادیر را وارد و نتیجه را محاسبه کنید.',
+        ),
+        GuideItem(
+          title: 'اختلاف تاریخ',
+          body:
+              'در همان بخش، حالت «اختلاف تاریخ» را بزنید. دو تاریخ را شمسی، میلادی یا قمری وارد کنید تا فاصله به‌صورت سال و ماه و روز و مجموع روزها نمایش داده شود؛ هر تاریخ در هر سه تقویم گزارش می‌شود.',
         ),
       ],
     ),

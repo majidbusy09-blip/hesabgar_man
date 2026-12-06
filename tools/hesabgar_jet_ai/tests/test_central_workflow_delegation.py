@@ -8,7 +8,7 @@ LEASE_WORKFLOW = ROOT / ".github/workflows/hesabgar-agent-lease-commands.yml"
 INTAKE_WORKFLOW = ROOT / ".github/workflows/agent-task-intake.yml"
 ADAPTER_WORKFLOW = ROOT / ".github/workflows/hesabgar-agent-adapter.yml"
 CENTRAL_SESSION_SHA = "6a53af4f843ca1fdfc571f39b10f0f0b22ace4bc"
-PUBLIC_INTAKE_SHA = "918973d25b23a9d9b23c5e7f04be2977fe46c9fe"
+PUBLIC_INTAKE_SHA = "7b966503ed31b907afaf158f4ec2027cba8d9aac"
 CENTRAL_SESSION = (
     "majidbusy09-blip/project-control-plane/.github/workflows/"
     "session-delivery-reusable.yml@" + CENTRAL_SESSION_SHA

@@ -16858,8 +16858,7 @@ class SettingsScreen extends StatelessWidget {
                       }
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                          content: Text('CSV ذخیره شد:
-${file.path}',
+                          content: Text('CSV ذخیره شد:\n${file.path}',
                               style: const TextStyle(fontFamily: 'Vazirmatn')),
                         ));
                       }
@@ -18861,7 +18860,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
         }));
       }
       for (final c in CheckStore.instance.items) {
-        if (!faContains('${c.personName} ${c.bankName ?? ''} ${c.checkNumber ?? ''} ${c.note ?? ''}', q)) continue;
+        if (!faContains('${c.personName} ${c.bankName ?? ''} ${c.checkNumber ?? ''} ${c.description ?? ''}', q)) continue;
         hits.add((type: 'چک', title: c.personName.isEmpty ? 'چک' : c.personName, sub: '${_money(c.amount)} · ${c.statusLabel}', open: () {
           Navigator.pop(context);
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => CheckDetailPage(checkId: c.id)));

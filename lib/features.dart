@@ -1931,15 +1931,27 @@ class _CompoundScreenState extends State<CompoundScreen> {
     try {
       if (_calType == 'jalali') {
         final j = Jalali(yi, mi, di);
-        if (di > j.monthLength) return null;
+        if (j.year != yi || j.month != mi || j.day != di || di > j.monthLength) {
+          return null;
+        }
         return j.toDateTime();
       }
       if (_calType == 'hijri') {
         if (di > 30) return null;
-        return HijriDate(yi, mi, di).toDateTime();
+        final hijri = HijriDate(yi, mi, di);
+        final date = hijri.toDateTime();
+        final normalized = HijriDate.fromGregorian(date);
+        if (normalized.year != yi || normalized.month != mi || normalized.day != di) {
+          return null;
+        }
+        return date;
       }
-      // gregorian
-      return DateTime(yi, mi, di, 12);
+      // Gregorian DateTime normalizes invalid dates, so verify the round-trip.
+      final gregorian = DateTime(yi, mi, di, 12);
+      if (gregorian.year != yi || gregorian.month != mi || gregorian.day != di) {
+        return null;
+      }
+      return gregorian;
     } catch (_) {
       return null;
     }

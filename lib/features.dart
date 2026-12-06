@@ -3000,6 +3000,26 @@ class _FinanceScreenState extends State<FinanceScreen> {
       appBar: AppBar(
         title: const Text('ابزارهای مالی'),
         centerTitle: true,
+        actions: [
+          IconButton(
+            tooltip: 'جست‌وجوی سراسری',
+            icon: const Icon(Icons.search),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const GlobalSearchPage()),
+              );
+            },
+          ),
+          IconButton(
+            tooltip: 'نمای کلی مالی',
+            icon: const Icon(Icons.dashboard_outlined),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const OverviewScreen()),
+              );
+            },
+          ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -3013,7 +3033,35 @@ class _FinanceScreenState extends State<FinanceScreen> {
               color: scheme.onSurface.withValues(alpha: 0.55),
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const OverviewScreen()),
+                    );
+                  },
+                  icon: const Icon(Icons.dashboard_outlined, size: 18),
+                  label: const Text('نمای کلی', style: TextStyle(fontFamily: 'Vazirmatn')),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const RemindersHubScreen()),
+                    );
+                  },
+                  icon: const Icon(Icons.notifications_active_outlined, size: 18),
+                  label: const Text('یادآوری‌ها', style: TextStyle(fontFamily: 'Vazirmatn')),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
           _sectionTitle(context, 'ابزارهای اصلی'),
           // ارتفاع ثابت تا در ListView خطای unbounded ارتفاع ندهد
           SizedBox(
@@ -14974,8 +15022,11 @@ class _ThemeGalleryScreenState extends State<ThemeGalleryScreen> {
 // ---------- راهنمای داخل اپ (با هر قابلیت جدید این متن را به‌روز کن) ----------
 // ---------- پشتیبان‌گیری، CSV و PDF ----------
 class FinancialDataPort {
-  static const formatVersion = 1;
-  static const keys = [
+  /// نسخهٔ ساختار فایل پشتیبان (۲ = پوشش تقویم + تنظیمات + بازیابی امن‌تر)
+  static const formatVersion = 2;
+
+  /// داده‌های مالی و تسهیلات/چک
+  static const dataKeys = [
     'expenses_v2',
     'budgets_v1',
     'categories_v1',
@@ -14986,6 +15037,124 @@ class FinancialDataPort {
     'checks_v1',
     'tracked_loans_v1',
   ];
+
+  /// تقویم
+  static const calendarKeys = [
+    'cal_events_v1',
+    'cal_notes_v1',
+    'cal_tasks_v1',
+    'cal_cats_v1',
+    'cal_personal_occ_v1',
+    'cal_settings_v1',
+    'cal_dhikr_v1',
+  ];
+
+  /// تنظیمات و شخصی‌سازی لازم برای بازسازی تجربه
+  static const settingsKeys = [
+    'calc_history_v1',
+    'currency_unit_v1',
+    'feedback_haptic',
+    'feedback_sound',
+    'calc_display_size_v1',
+    'theme_preset_id',
+    'theme_custom_seed',
+    'theme_custom_secondary',
+    'theme_custom_dark',
+    'theme_image_path',
+    'theme_use_custom',
+    // تنظیم صفحه شروع که در مرحله B اضافه شد
+    'home_tab_v1',
+  ];
+
+  /// همه کلیدهای رشته‌ای/JSON که در پشتیبان می‌آیند
+  static List<String> get keys => [...dataKeys, ...calendarKeys];
+
+  static List<String> get allManagedKeys =>
+      [...dataKeys, ...calendarKeys, ...settingsKeys];
+
+  /// اعتبارسنجی ساختار پشتیبان بدون نوشتن روی دیسک
+  static Map<String, dynamic> validateBackupObject(dynamic decoded) {
+    if (decoded is! Map) {
+      throw FormatException('فایل پشتیبان نامعتبر است');
+    }
+    final map = Map<String, dynamic>.from(decoded);
+    if (map['app'] != 'hesabgar_man') {
+      throw FormatException('این فایل برای حسابگر من نیست');
+    }
+    final data = map['data'];
+    if (data is! Map) {
+      throw FormatException('بخش data در پشتیبان پیدا نشد');
+    }
+    final fv = map['formatVersion'];
+    if (fv != null && fv is! int && fv is! num) {
+      throw FormatException('نسخه ساختار پشتیبان نامعتبر است');
+    }
+    if (fv is num && fv != fv.toInt()) {
+      throw FormatException('نسخه ساختار پشتیبان باید عدد صحیح باشد');
+    }
+    final version = fv is num ? fv.toInt() : 1;
+    if (version < 1 || version > formatVersion) {
+      throw FormatException(
+          'نسخه پشتیبان ($version) پشتیبانی نمی‌شود؛ حداکثر پشتیبانی‌شده $formatVersion است');
+    }
+
+    final allowedData = <String>{...dataKeys, ...calendarKeys};
+    for (final entry in data.entries) {
+      if (entry.key is! String || !allowedData.contains(entry.key)) {
+        throw FormatException('کلید دادهٔ ناشناخته در پشتیبان');
+      }
+      dynamic decodedValue = entry.value;
+      if (decodedValue is String) {
+        try {
+          decodedValue = jsonDecode(decodedValue);
+        } catch (_) {
+          throw FormatException('دادهٔ ${entry.key} قالب JSON معتبر ندارد');
+        }
+      }
+      const objectDataKeys = {'cal_settings_v1', 'cal_dhikr_v1'};
+      if (objectDataKeys.contains(entry.key)) {
+        if (decodedValue is! Map) {
+          throw FormatException('ساختار دادهٔ ${entry.key} باید یک شیء JSON باشد');
+        }
+      } else if (decodedValue is! List) {
+        throw FormatException('ساختار دادهٔ ${entry.key} باید یک فهرست JSON باشد');
+      }
+    }
+
+    final rawSettings = map['settings'];
+    if (rawSettings != null && rawSettings is! Map) {
+      throw FormatException('بخش settings در پشتیبان نامعتبر است');
+    }
+    if (rawSettings is Map) {
+      for (final entry in rawSettings.entries) {
+        if (entry.key is! String || !settingsKeys.contains(entry.key)) {
+          throw FormatException('کلید تنظیمات ناشناخته در پشتیبان');
+        }
+        final value = entry.value;
+        if (value != null && value is! String && value is! num && value is! bool) {
+          throw FormatException('نوع مقدار تنظیمات ${entry.key} پشتیبانی نمی‌شود');
+        }
+      }
+    }
+
+    final rawImages = map['checkImages'];
+    if (rawImages != null && rawImages is! Map) {
+      throw FormatException('بخش تصاویر پشتیبان نامعتبر است');
+    }
+    if (rawImages is Map) {
+      for (final entry in rawImages.entries) {
+        if (entry.key is! String || entry.value is! String) {
+          throw FormatException('اطلاعات تصویر در پشتیبان نامعتبر است');
+        }
+        try {
+          base64Decode(entry.value as String);
+        } catch (_) {
+          throw FormatException('دادهٔ یکی از تصاویر پشتیبان خراب است');
+        }
+      }
+    }
+    return map;
+  }
 
   static Future<Map<String, dynamic>> buildBackupMap() async {
     final store = await LocalStore.instance;
@@ -15002,7 +15171,27 @@ class FinancialDataPort {
         data[k] = [];
       }
     }
-    // تصاویر چک‌ها (base64) برای انتقال کامل
+
+    final settings = <String, dynamic>{};
+    for (final k in settingsKeys) {
+      // int/bool هم ممکن است
+      final s = store.getString(k);
+      if (s != null) {
+        settings[k] = s;
+        continue;
+      }
+      final i = store.getInt(k);
+      if (i != null) {
+        settings[k] = i;
+        continue;
+      }
+      final b = store.getBool(k);
+      if (b != null) {
+        settings[k] = b;
+      }
+    }
+
+    // تصاویر چک‌ها (base64)
     final checkImages = <String, String>{};
     try {
       final rawChecks = data['checks_v1'];
@@ -15023,18 +15212,75 @@ class FinancialDataPort {
     } catch (e) {
       debugPrint('backup check images: $e');
     }
+
+    // تصویر تم سفارشی (در صورت وجود)
+    try {
+      final themePath = settings['theme_image_path'];
+      if (themePath is String && themePath.isNotEmpty) {
+        final f = File(themePath);
+        if (await f.exists()) {
+          checkImages['__theme_bg__:$themePath'] =
+              base64Encode(await f.readAsBytes());
+        }
+      }
+    } catch (e) {
+      debugPrint('backup theme image: $e');
+    }
+
     return {
       'app': 'hesabgar_man',
       'formatVersion': formatVersion,
       'exportedAt': DateTime.now().toIso8601String(),
       'data': data,
+      'settings': settings,
       'checkImages': checkImages,
+      // سازگاری با نسخه‌های قدیمی‌خوان: keys هم در ریشه نیست
     };
   }
 
   static Future<String> buildBackupJson() async {
     final map = await buildBackupMap();
     return jsonEncode(map);
+  }
+
+  /// نگهداری چند نسخهٔ محلی در پوشه اسناد (حداکثر [keep])
+  static Future<File> writeVersionedBackup(String json,
+      {int keep = 5}) async {
+    final dir = await getApplicationDocumentsDirectory();
+    final folder = Directory(p.join(dir.path, 'backups'));
+    if (!await folder.exists()) await folder.create(recursive: true);
+    final stamp = DateTime.now()
+        .toIso8601String()
+        .replaceAll(':', '-')
+        .replaceAll('.', '-');
+    final file = File(p.join(folder.path, 'hesabgar_backup_$stamp.json'));
+    await file.writeAsString(json, flush: true);
+
+    final files = folder
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.json'))
+        .toList()
+      ..sort((a, b) => b.path.compareTo(a.path));
+    for (var i = keep; i < files.length; i++) {
+      try {
+        await files[i].delete();
+      } catch (_) {}
+    }
+    return file;
+  }
+
+  static Future<List<File>> listLocalBackups() async {
+    final dir = await getApplicationDocumentsDirectory();
+    final folder = Directory(p.join(dir.path, 'backups'));
+    if (!await folder.exists()) return [];
+    final files = folder
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.json'))
+        .toList()
+      ..sort((a, b) => b.path.compareTo(a.path));
+    return files;
   }
 
   static Future<String> buildTransactionsCsv() async {
@@ -15070,77 +15316,227 @@ class FinancialDataPort {
     return file;
   }
 
-  static Future<String> restoreFromJson(String raw, {bool replace = true}) async {
+  /// بازیابی امن: اعتبارسنجی → تصویر ایمنی → اعمال → در شکست rollback
+  static Future<String> restoreFromJson(String raw,
+      {bool replace = true}) async {
     final decoded = jsonDecode(raw);
-    if (decoded is! Map) {
-      throw FormatException('فایل پشتیبان نامعتبر است');
-    }
-    final map = Map<String, dynamic>.from(decoded);
-    if (map['app'] != null && map['app'] != 'hesabgar_man') {
-      throw FormatException('این فایل برای حسابگر من نیست');
-    }
-    final data = map['data'];
-    if (data is! Map) {
-      throw FormatException('بخش data در پشتیبان پیدا نشد');
-    }
-    final store = await LocalStore.instance;
-    final safety = await buildBackupJson();
-    await writeToDocuments('hesabgar_autosave_before_restore.json', safety);
+    final map = validateBackupObject(decoded);
+    final version = (map['formatVersion'] as num?)?.toInt() ?? 1;
+    final data = Map<String, dynamic>.from(map['data'] as Map);
+    final settings = map['settings'] is Map
+        ? Map<String, dynamic>.from(map['settings'] as Map)
+        : <String, dynamic>{};
 
-    for (final k in keys) {
-      if (!data.containsKey(k)) continue;
-      final val = data[k];
-      final encoded = val is String ? val : jsonEncode(val);
-      jsonDecode(encoded);
-      await store.setString(k, encoded);
-    }
-    // بازیابی تصاویر چک
+    final store = await LocalStore.instance;
+    final safetyKeys = allManagedKeys;
+    final fullSnap = store.snapshot();
+    final safetyJson = await buildBackupJson();
+    await writeToDocuments('hesabgar_autosave_before_restore.json', safetyJson);
     try {
-      final imgs = map['checkImages'];
-      if (imgs is Map) {
+      await writeVersionedBackup(safetyJson, keep: 8);
+    } catch (e) {
+      debugPrint('versioned safety backup: $e');
+    }
+
+    // تمام تغییرات داده و تنظیمات ابتدا آماده می‌شوند و با یک flush اعمال خواهند شد.
+    final updates = <String, dynamic>{};
+    for (final k in keys) {
+      if (!data.containsKey(k)) {
+        // بکاپ v1 تقویم را نمی‌شناخت؛ داده‌های جدیدتر کاربر را پاک نکن.
+        if (replace && (version >= 2 || dataKeys.contains(k))) {
+          updates[k] = '[]';
+        }
+        continue;
+      }
+      final value = data[k];
+      final encoded = value is String ? value : jsonEncode(value);
+      try {
+        jsonDecode(encoded);
+      } catch (_) {
+        throw FormatException('دادهٔ کلید $k در پشتیبان خراب است');
+      }
+      updates[k] = encoded;
+    }
+
+    for (final k in settingsKeys) {
+      if (settings.containsKey(k)) {
+        updates[k] = settings[k];
+      } else if (replace && version >= 2) {
+        updates[k] = null;
+      }
+    }
+
+    final createdFiles = <File>[];
+    try {
+      // تصاویر با نام یکتا ذخیره می‌شوند تا فایل‌های فعلی کاربر overwrite نشوند.
+      final images = map['checkImages'];
+      if (images is Map && images.isNotEmpty) {
         final dir = await getApplicationDocumentsDirectory();
         final folder = Directory(p.join(dir.path, 'check_images'));
         if (!await folder.exists()) await folder.create(recursive: true);
+        final stamp = DateTime.now().microsecondsSinceEpoch;
         final pathMap = <String, String>{};
-        for (final e in imgs.entries) {
-          final oldPath = e.key.toString();
-          final b64 = e.value.toString();
-          final name = p.basename(oldPath);
-          final dest = p.join(folder.path, name);
-          await File(dest).writeAsBytes(base64Decode(b64), flush: true);
-          pathMap[oldPath] = dest;
-        }
-        // به‌روزرسانی مسیرها در checks_v1
-        final rawC = store.getString('checks_v1');
-        if (rawC != null && rawC.isNotEmpty && pathMap.isNotEmpty) {
-          final list = jsonDecode(rawC) as List;
-          for (var i = 0; i < list.length; i++) {
-            if (list[i] is! Map) continue;
-            final m = Map<String, dynamic>.from(list[i] as Map);
-            for (final key in ['imagePath', 'imagePathBack']) {
-              final op = m[key] as String?;
-              if (op != null && pathMap.containsKey(op)) {
-                m[key] = pathMap[op];
-              }
-            }
-            list[i] = m;
+        var index = 0;
+        for (final entry in images.entries) {
+          final oldPath = entry.key as String;
+          final bytes = base64Decode(entry.value as String);
+          if (oldPath.startsWith('__theme_bg__:')) {
+            final original = oldPath.substring('__theme_bg__:'.length);
+            final ext = p.extension(original);
+            final name = 'theme_restore_${stamp}_${index++}$ext';
+            final file = File(p.join(dir.path, name));
+            await file.writeAsBytes(bytes, flush: true);
+            createdFiles.add(file);
+            updates['theme_image_path'] = file.path;
+            continue;
           }
-          await store.setString('checks_v1', jsonEncode(list));
+          final safeName = p.basename(oldPath).replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+          final name = 'restore_${stamp}_${index++}_$safeName';
+          final file = File(p.join(folder.path, name));
+          await file.writeAsBytes(bytes, flush: true);
+          createdFiles.add(file);
+          pathMap[oldPath] = file.path;
+        }
+
+        if (pathMap.isNotEmpty) {
+          final rawChecks = updates['checks_v1'] as String? ??
+              store.getString('checks_v1');
+          if (rawChecks != null && rawChecks.isNotEmpty) {
+            final list = jsonDecode(rawChecks);
+            if (list is List) {
+              for (var i = 0; i < list.length; i++) {
+                if (list[i] is! Map) continue;
+                final item = Map<String, dynamic>.from(list[i] as Map);
+                for (final key in ['imagePath', 'imagePathBack']) {
+                  final old = item[key] as String?;
+                  if (old != null && pathMap.containsKey(old)) {
+                    item[key] = pathMap[old];
+                  }
+                }
+                list[i] = item;
+              }
+              updates['checks_v1'] = jsonEncode(list);
+            }
+          }
         }
       }
+
+      await store.applyValueMap(updates);
+
+      try {
+        await CheckStore.instance.load();
+        await CheckStore.instance.rescheduleAll();
+      } catch (e) {
+        debugPrint('reschedule checks after restore: $e');
+      }
+      try {
+        await ExpenseStore.instance.load();
+      } catch (_) {}
+      try {
+        await CalendarStore.instance.load();
+      } catch (e) {
+        debugPrint('reload calendar after restore: $e');
+      }
+      try {
+        await _rescheduleLoansAfterRestore();
+      } catch (e) {
+        debugPrint('reschedule loans after restore: $e');
+      }
+      try {
+        await _rescheduleCalendarEventsAfterRestore();
+      } catch (e) {
+        debugPrint('reschedule calendar after restore: $e');
+      }
+      return 'ok';
     } catch (e) {
-      debugPrint('restore check images: $e');
+      try {
+        await store.restoreSnapshot(fullSnap, onlyKeys: safetyKeys);
+      } catch (re) {
+        debugPrint('rollback failed: $re');
+      }
+      for (final file in createdFiles) {
+        try {
+          if (await file.exists()) await file.delete();
+        } catch (_) {}
+      }
+      rethrow;
     }
-    try {
-      await CheckStore.instance.load();
-      await CheckStore.instance.rescheduleAll();
-    } catch (e) {
-      debugPrint('reschedule checks after restore: $e');
+  }
+
+  static Future<void> _rescheduleLoansAfterRestore() async {
+    final store = await LocalStore.instance;
+    final raw = store.getString('tracked_loans_v1');
+    if (raw == null || raw.isEmpty) return;
+    final list = jsonDecode(raw);
+    if (list is! List) return;
+    for (final e in list) {
+      if (e is! Map) continue;
+      final m = Map<String, dynamic>.from(e);
+      final id = m['id']?.toString() ?? '';
+      final title = m['title']?.toString() ?? 'تسهیلات';
+      final amount = (m['monthlyPayment'] as num?)?.toDouble() ?? 0;
+      final months = (m['months'] as num?)?.toInt() ?? 0;
+      final paymentDay = (m['paymentDay'] as num?)?.toInt() ?? 1;
+      final hour = (m['reminderHour'] as num?)?.toInt() ?? 9;
+      final paid = <int>{};
+      final pr = m['paidIndices'];
+      if (pr is List) {
+        for (final x in pr) {
+          if (x is num) paid.add(x.toInt());
+        }
+      }
+      final remDays = <int>[];
+      final rd = m['reminderDays'];
+      if (rd is List) {
+        for (final x in rd) {
+          if (x is num) remDays.add(x.toInt());
+        }
+      }
+      final sameDay = m['remindSameDay'] == true || remDays.contains(0);
+      final dayBefore = m['remindDayBefore'] == true || remDays.contains(1);
+      final start = DateTime.tryParse(m['start']?.toString() ?? '');
+      if (id.isEmpty || months <= 0 || start == null) continue;
+      final startJ = Jalali.fromDateTime(start);
+      final dates = <DateTime>[];
+      for (var i = 0; i < months; i++) {
+        if (paid.contains(i)) continue;
+        final jm = startJ.addMonths(i);
+        final len = jm.monthLength;
+        final day = paymentDay.clamp(1, len);
+        final jPay = Jalali(jm.year, jm.month, day);
+        dates.add(jPay.toDateTime());
+      }
+      if (dates.isEmpty) continue;
+      await AppNotifications.instance.scheduleLoanInstallments(
+        loanId: id,
+        title: title,
+        amount: amount,
+        paymentDates: dates,
+        sameDay: sameDay,
+        dayBefore: dayBefore,
+        reminderDays: remDays.isEmpty ? null : remDays,
+        reminderHour: hour,
+      );
     }
-    try {
-      await ExpenseStore.instance.load();
-    } catch (_) {}
-    return 'ok';
+  }
+
+  static Future<void> _rescheduleCalendarEventsAfterRestore() async {
+    final cal = CalendarStore.instance;
+    for (final ev in cal.events) {
+      if (ev.reminderMinutes <= 0) continue;
+      try {
+        final next = CalendarStore.nextOccurrenceStarts(ev, limit: 5);
+        await AppNotifications.instance.scheduleEventReminder(
+          eventId: ev.id,
+          title: ev.title,
+          start: ev.start,
+          reminderMinutes: ev.reminderMinutes,
+          nextStarts: next,
+        );
+      } catch (e) {
+        debugPrint('event reschedule ${ev.id}: $e');
+      }
+    }
   }
 
   /// گزارش مالی PDF سبک
@@ -15413,7 +15809,7 @@ class GuideSection {
 /// راهنمای داخل اپ — با هر قابلیت جدید بخش‌ها را به‌روز کن
 class AppGuide {
   static const String title = 'راهنمای حسابگر من';
-  static const String versionLabel = '۱.۰.۱۳';
+  static const String versionLabel = '۱.۰.۱۵';
 
   /// متن ساده برای سازگاری با کدهای قدیمی (در صورت ارجاع)
   static String get body =>
@@ -15622,7 +16018,7 @@ class AppGuide {
         GuideItem(
           title: 'پشتیبان‌گیری و بازیابی',
           body:
-              'فایل JSON پشتیبان بسازید و در محل امن نگه دارید. بازیابی ممکن است داده فعلی را جایگزین کند؛ قبلش نسخه ایمنی بگیرید.',
+              'فایل پشتیبان شامل هزینه‌ها، چک‌ها، تسهیلات، تقویم و تنظیمات است. قبل از بازیابی یک نسخه ایمنی خودکار ذخیره می‌شود. در صورت خطا، داده قبلی برمی‌گردد.',
         ),
         GuideItem(
           title: 'خروجی CSV و گزارش',
@@ -15934,6 +16330,9 @@ class SettingsScreen extends StatelessWidget {
   Future<void> _backupAndShare(BuildContext context) async {
     try {
       final json = await FinancialDataPort.buildBackupJson();
+      try {
+        await FinancialDataPort.writeVersionedBackup(json, keep: 5);
+      } catch (_) {}
       final name =
           'hesabgar_backup_${DateTime.now().millisecondsSinceEpoch}.json';
       final bytes = utf8.encode(json);
@@ -16334,50 +16733,119 @@ class SettingsScreen extends StatelessWidget {
             child: Column(
               children: [
                 ListTile(
-                  leading:
-                      Icon(Icons.backup_outlined, color: scheme.primary),
+                  leading: const Icon(Icons.search),
+                  title: const Text('جست‌وجوی سراسری',
+                      style: TextStyle(fontFamily: 'Vazirmatn')),
+                  subtitle: const Text('تراکنش، چک، تسهیلات، تقویم',
+                      style: TextStyle(fontFamily: 'Vazirmatn')),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const GlobalSearchPage()),
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.dashboard_outlined),
+                  title: const Text('نمای کلی مالی',
+                      style: TextStyle(fontFamily: 'Vazirmatn')),
+                  subtitle: const Text('خلاصه درآمد، اقساط و تعهدات آینده',
+                      style: TextStyle(fontFamily: 'Vazirmatn')),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const OverviewScreen()),
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.notifications_active_outlined),
+                  title: const Text('مرکز یادآوری‌ها',
+                      style: TextStyle(fontFamily: 'Vazirmatn')),
+                  subtitle: const Text('چک، قسط، رویداد و یادآوری‌ها',
+                      style: TextStyle(fontFamily: 'Vazirmatn')),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const RemindersHubScreen()),
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.home_outlined),
+                  title: const Text('صفحه شروع برنامه',
+                      style: TextStyle(fontFamily: 'Vazirmatn')),
+                  subtitle: const Text('تب پیش‌فرض هنگام باز شدن اپ',
+                      style: TextStyle(fontFamily: 'Vazirmatn')),
+                  onTap: () async {
+                    final store = await LocalStore.instance;
+                    final cur = store.getInt('home_tab_v1') ?? 0;
+                    if (!context.mounted) return;
+                    final picked = await showDialog<int>(
+                      context: context,
+                      builder: (ctx) => SimpleDialog(
+                        title: const Text('صفحه شروع',
+                            style: TextStyle(fontFamily: 'Vazirmatn')),
+                        children: [
+                          for (final e in [
+                            (0, 'ماشین‌حساب'),
+                            (1, 'مالی'),
+                            (2, 'هزینه‌ها'),
+                            (3, 'تقویم'),
+                            (4, 'تنظیمات'),
+                          ])
+                            SimpleDialogOption(
+                              onPressed: () => Navigator.pop(ctx, e.$1),
+                              child: Text(
+                                '${e.$2}${cur == e.$1 ? ' ✓' : ''}',
+                                style: const TextStyle(fontFamily: 'Vazirmatn'),
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                    if (picked != null) {
+                      await store.setInt('home_tab_v1', picked);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('صفحه شروع ذخیره شد',
+                                style: TextStyle(fontFamily: 'Vazirmatn')),
+                          ),
+                        );
+                      }
+                    }
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(Icons.backup_outlined, color: scheme.primary),
                   title: const Text('تهیه نسخه پشتیبان',
                       style: TextStyle(fontFamily: 'Vazirmatn')),
-                  subtitle: const Text(
-                      'ساخت فایل پشتیبان و اشتراک‌گذاری',
-                      style:
-                          TextStyle(fontFamily: 'Vazirmatn', fontSize: 12)),
+                  subtitle: const Text('ذخیره و اشتراک‌گذاری فایل پشتیبان',
+                      style: TextStyle(fontFamily: 'Vazirmatn')),
                   onTap: () => _backupAndShare(context),
                 ),
-                const Divider(height: 1),
                 ListTile(
-                  leading: Icon(Icons.folder_open, color: scheme.primary),
+                  leading: const Icon(Icons.restore),
                   title: const Text('بازیابی از فایل',
                       style: TextStyle(fontFamily: 'Vazirmatn')),
-                  subtitle: const Text(
-                      'انتخاب فایل پشتیبان از حافظه گوشی',
-                      style:
-                          TextStyle(fontFamily: 'Vazirmatn', fontSize: 12)),
+                  subtitle: const Text('انتخاب فایل پشتیبان از حافظه',
+                      style: TextStyle(fontFamily: 'Vazirmatn')),
                   onTap: () => _restoreFromFile(context),
                 ),
-                const Divider(height: 1),
                 ListTile(
-                  leading: Icon(Icons.paste, color: scheme.primary),
-                  title: const Text('بازیابی با چسباندن متن پشتیبان',
+                  leading: const Icon(Icons.content_paste),
+                  title: const Text('بازیابی با چسباندن متن',
                       style: TextStyle(fontFamily: 'Vazirmatn')),
                   subtitle: const Text('اگر فایل پشتیبان را به‌صورت متن دارید',
-                      style:
-                          TextStyle(fontFamily: 'Vazirmatn', fontSize: 12)),
+                      style: TextStyle(fontFamily: 'Vazirmatn')),
                   onTap: () => _restoreFromPaste(context),
                 ),
-                const Divider(height: 1),
                 ListTile(
-                  leading: Icon(Icons.table_view_outlined,
-                      color: scheme.primary),
+                  leading: const Icon(Icons.table_view_outlined),
                   title: const Text('خروجی CSV تراکنش‌ها',
                       style: TextStyle(fontFamily: 'Vazirmatn')),
-                  subtitle: const Text('قابل باز شدن در Excel',
-                      style:
-                          TextStyle(fontFamily: 'Vazirmatn', fontSize: 12)),
                   onTap: () async {
                     try {
-                      final csv =
-                          await FinancialDataPort.buildTransactionsCsv();
+                      final csv = await FinancialDataPort.buildTransactionsCsv();
                       final file = await FinancialDataPort.writeToDocuments(
                         'hesabgar_transactions.csv',
                         csv,
@@ -16390,18 +16858,15 @@ class SettingsScreen extends StatelessWidget {
                       }
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                          content: Text(
-                            'CSV ذخیره شد: ${file.path}',
-                            style: const TextStyle(fontFamily: 'Vazirmatn'),
-                          ),
+                          content: Text('CSV ذخیره شد:\n${file.path}',
+                              style: const TextStyle(fontFamily: 'Vazirmatn')),
                         ));
                       }
                     } catch (e) {
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                           content: Text('خطا: $e',
-                              style:
-                                  const TextStyle(fontFamily: 'Vazirmatn')),
+                              style: const TextStyle(fontFamily: 'Vazirmatn')),
                         ));
                       }
                     }
@@ -18083,6 +18548,501 @@ class _QuickCalcSheetState extends State<_QuickCalcSheet> {
 }
 
 // ---------- shared/widgets/main_scaffold.dart ----------
+
+// ===== Stage B: Overview / Global Search / Reminders Hub =====
+
+String normalizeFaQuery(String input) {
+  var s = CalcNum.toLatinDigits(input).toLowerCase().trim();
+  const pairs = {'ي': 'ی', 'ك': 'ک', 'ة': 'ه', 'أ': 'ا', 'إ': 'ا', 'آ': 'ا'};
+  for (final e in pairs.entries) {
+    s = s.replaceAll(e.key, e.value);
+  }
+  return s.replaceAll(RegExp(r'\s+'), ' ');
+}
+
+bool faContains(String hay, String needle) {
+  if (needle.trim().isEmpty) return true;
+  return normalizeFaQuery(hay).contains(normalizeFaQuery(needle));
+}
+
+class OverviewSnapshot {
+  final double monthIncome;
+  final double monthExpense;
+  final int loanDueSoon;
+  final double loanDueSoonAmount;
+  final int checkDueSoon;
+  final double checkDueSoonAmount;
+  final int todayEvents;
+  final int activeReminders;
+  final List<({int days, double outflow, double inflow})> cashflows;
+  final List<({String title, double progress, double saved, double target})> savings;
+  const OverviewSnapshot({
+    required this.monthIncome,
+    required this.monthExpense,
+    required this.loanDueSoon,
+    required this.loanDueSoonAmount,
+    required this.checkDueSoon,
+    required this.checkDueSoonAmount,
+    required this.todayEvents,
+    required this.activeReminders,
+    required this.cashflows,
+    required this.savings,
+  });
+  double get monthBalance => monthIncome - monthExpense;
+}
+
+class OverviewData {
+  static DateTime _day(DateTime x) => DateTime(x.year, x.month, x.day);
+
+  static Future<OverviewSnapshot> load() async {
+    final now = DateTime.now();
+    final today = _day(now);
+    final jNow = Jalali.fromDateTime(now);
+    try { await ExpenseStore.instance.load(); } catch (_) {}
+    try { await CheckStore.instance.load(); } catch (_) {}
+    try { await CalendarStore.instance.load(); } catch (_) {}
+    final planned = PlannedStore();
+    final savings = SavingsStore();
+    final reminders = ReminderStore();
+    try { await planned.load(); } catch (_) {}
+    try { await savings.load(); } catch (_) {}
+    try { await reminders.load(); } catch (_) {}
+
+    double inc = 0, exp = 0;
+    for (final e in ExpenseStore.instance.items) {
+      final j = Jalali.fromDateTime(e.date);
+      if (j.year == jNow.year && j.month == jNow.month) {
+        if (e.isIncome) inc += e.amount; else exp += e.amount;
+      }
+    }
+
+    final store = await LocalStore.instance;
+    final loanOut = <int, double>{};
+    var loanSoonN = 0; double loanSoonAmt = 0;
+    final rawLoans = store.getString('tracked_loans_v1');
+    if (rawLoans != null && rawLoans.isNotEmpty) {
+      try {
+        final list = jsonDecode(rawLoans);
+        if (list is List) {
+          for (final e in list) {
+            if (e is! Map) continue;
+            final m = Map<String, dynamic>.from(e);
+            final months = (m['months'] as num?)?.toInt() ?? 0;
+            final paymentDay = (m['paymentDay'] as num?)?.toInt() ?? 1;
+            final monthly = (m['monthlyPayment'] as num?)?.toDouble() ?? 0;
+            final start = DateTime.tryParse(m['start']?.toString() ?? '');
+            if (start == null || months <= 0) continue;
+            final paid = <int>{};
+            final pr = m['paidIndices'];
+            if (pr is List) for (final x in pr) { if (x is num) paid.add(x.toInt()); }
+            final startJ = Jalali.fromDateTime(start);
+            for (var i = 0; i < months; i++) {
+              if (paid.contains(i)) continue;
+              final jm = startJ.addMonths(i);
+              final day = paymentDay.clamp(1, jm.monthLength);
+              final due = _day(Jalali(jm.year, jm.month, day).toDateTime());
+              final key = due.millisecondsSinceEpoch;
+              loanOut[key] = (loanOut[key] ?? 0) + monthly;
+              final diff = due.difference(today).inDays;
+              if (diff >= 0 && diff < 7) { loanSoonN++; loanSoonAmt += monthly; }
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    final checkOut = <int, double>{}; final checkIn = <int, double>{};
+    var checkSoonN = 0; double checkSoonAmt = 0;
+    for (final c in CheckStore.instance.items) {
+      if (CheckStatus.isFinal(c.status)) continue;
+      final due = _day(c.dueDate);
+      final key = due.millisecondsSinceEpoch;
+      final diff = due.difference(today).inDays;
+      if (c.kind == CheckKind.paid) {
+        checkOut[key] = (checkOut[key] ?? 0) + c.amount;
+      } else {
+        checkIn[key] = (checkIn[key] ?? 0) + c.amount;
+      }
+      if (diff >= 0 && diff < 7) { checkSoonN++; checkSoonAmt += c.amount; }
+    }
+
+    final plannedOut = <int, double>{}; final plannedIn = <int, double>{};
+    for (final p in planned.items) {
+      final key = _day(p.dueDate).millisecondsSinceEpoch;
+      if (p.isIncome) plannedIn[key] = (plannedIn[key] ?? 0) + p.amount;
+      else plannedOut[key] = (plannedOut[key] ?? 0) + p.amount;
+    }
+
+    final windows = <({int days, double outflow, double inflow})>[];
+    for (final days in [7, 30, 90]) {
+      double out = 0, inn = 0;
+      for (var i = 0; i < days; i++) {
+        final key = _day(today.add(Duration(days: i))).millisecondsSinceEpoch;
+        out += (loanOut[key] ?? 0) + (checkOut[key] ?? 0) + (plannedOut[key] ?? 0);
+        inn += (checkIn[key] ?? 0) + (plannedIn[key] ?? 0);
+      }
+      windows.add((days: days, outflow: out, inflow: inn));
+    }
+
+    var todayEv = 0;
+    for (final ev in CalendarStore.instance.events) {
+      if (_day(ev.start) == today) todayEv++;
+    }
+    final sav = <({String title, double progress, double saved, double target})>[];
+    for (final g in savings.items) {
+      final t = g.target <= 0 ? 1.0 : g.target;
+      sav.add((title: g.title, progress: (g.saved / t).clamp(0.0, 1.0), saved: g.saved, target: g.target));
+    }
+
+    return OverviewSnapshot(
+      monthIncome: inc, monthExpense: exp,
+      loanDueSoon: loanSoonN, loanDueSoonAmount: loanSoonAmt,
+      checkDueSoon: checkSoonN, checkDueSoonAmount: checkSoonAmt,
+      todayEvents: todayEv,
+      activeReminders: reminders.items.where((r) => r.enabled).length,
+      cashflows: windows, savings: sav,
+    );
+  }
+}
+
+class OverviewScreen extends StatefulWidget {
+  const OverviewScreen({super.key});
+  @override
+  State<OverviewScreen> createState() => _OverviewScreenState();
+}
+
+class _OverviewScreenState extends State<OverviewScreen> {
+  OverviewSnapshot? _snap;
+  bool _loading = true;
+
+  @override
+  void initState() { super.initState(); _reload(); }
+
+  Future<void> _reload() async {
+    setState(() => _loading = true);
+    try {
+      final s = await OverviewData.load();
+      if (mounted) setState(() { _snap = s; _loading = false; });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    context.watch<CurrencyProvider>();
+    final s = _snap;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('نمای کلی'),
+        actions: [
+          IconButton(icon: const Icon(Icons.search), onPressed: () {
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GlobalSearchPage()));
+          }),
+          IconButton(icon: const Icon(Icons.refresh), onPressed: _loading ? null : _reload),
+        ],
+      ),
+      body: _loading || s == null
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _reload,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                children: [
+                  Text('بر اساس داده‌های داخل اپ — موجودی بانک نیست',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontFamily: 'Vazirmatn', fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.5))),
+                  const SizedBox(height: 12),
+                  Card(
+                    elevation: 0,
+                    color: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(children: [
+                        const Text('مانده این ماه', style: TextStyle(fontFamily: 'Vazirmatn', fontSize: 12.5)),
+                        const SizedBox(height: 6),
+                        Text(_money(s.monthBalance), textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Vazirmatn', fontSize: 26, fontWeight: FontWeight.w900, color: s.monthBalance >= 0 ? Colors.green.shade700 : scheme.error)),
+                        const SizedBox(height: 8),
+                        Text('درآمد ${_money(s.monthIncome)}  ·  هزینه ${_money(s.monthExpense)}', textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 12)),
+                      ]),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    Expanded(child: Card(elevation: 0, color: const Color(0xFFFFF3E0), child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('اقساط ۷ روز', style: TextStyle(fontFamily: 'Vazirmatn', fontWeight: FontWeight.w700, fontSize: 12)),
+                      Text('${s.loanDueSoon} قسط', style: const TextStyle(fontFamily: 'Vazirmatn', fontWeight: FontWeight.w800, fontSize: 16)),
+                      Text(_money(s.loanDueSoonAmount), style: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 12)),
+                    ])))),
+                    const SizedBox(width: 8),
+                    Expanded(child: Card(elevation: 0, color: const Color(0xFFE3F2FD), child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('چک‌های ۷ روز', style: TextStyle(fontFamily: 'Vazirmatn', fontWeight: FontWeight.w700, fontSize: 12)),
+                      Text('${s.checkDueSoon} فقره', style: const TextStyle(fontFamily: 'Vazirmatn', fontWeight: FontWeight.w800, fontSize: 16)),
+                      Text(_money(s.checkDueSoonAmount), style: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 12)),
+                    ])))),
+                  ]),
+                  const SizedBox(height: 10),
+                  Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    const Text('برآورد جریان نقدی آینده', style: TextStyle(fontFamily: 'Vazirmatn', fontWeight: FontWeight.w800)),
+                    Text('اقساط باز + چک باز + برنامه‌ریزی‌شده', style: TextStyle(fontFamily: 'Vazirmatn', fontSize: 11, color: scheme.onSurface.withValues(alpha: 0.45))),
+                    Text('اگر یک تعهد را هم‌زمان در چند بخش ثبت کرده باشید، ممکن است دوباره‌شماری شود.', style: TextStyle(fontFamily: 'Vazirmatn', fontSize: 10, color: scheme.onSurface.withValues(alpha: 0.5))),
+                    const SizedBox(height: 8),
+                    for (final c in s.cashflows)
+                      Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(children: [
+                        SizedBox(width: 64, child: Text('${c.days} روز', style: const TextStyle(fontFamily: 'Vazirmatn', fontWeight: FontWeight.w700))),
+                        Expanded(child: Text('خروج ${_money(c.outflow)} · ورود ${_money(c.inflow)}', style: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 12))),
+                        Text(_money(c.inflow - c.outflow), style: TextStyle(fontFamily: 'Vazirmatn', fontWeight: FontWeight.w900, color: (c.inflow - c.outflow) >= 0 ? Colors.green.shade700 : scheme.error)),
+                      ])),
+                  ]))),
+                  if (s.savings.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      const Text('اهداف پس‌انداز', style: TextStyle(fontFamily: 'Vazirmatn', fontWeight: FontWeight.w800)),
+                      for (final g in s.savings.take(3)) ...[
+                        const SizedBox(height: 8),
+                        Text(g.title, style: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 13)),
+                        LinearProgressIndicator(value: g.progress, minHeight: 6),
+                        Text('${_money(g.saved)} از ${_money(g.target)}', style: TextStyle(fontFamily: 'Vazirmatn', fontSize: 11, color: scheme.onSurface.withValues(alpha: 0.5))),
+                      ],
+                    ]))),
+                  ],
+                  const SizedBox(height: 10),
+                  Card(color: scheme.primaryContainer.withValues(alpha: 0.35), child: ListTile(
+                    leading: const Icon(Icons.event_available),
+                    title: Text('امروز: ${s.todayEvents} رویداد · ${s.activeReminders} یادآوری فعال', style: const TextStyle(fontFamily: 'Vazirmatn')),
+                  )),
+                  const SizedBox(height: 12),
+                  FilledButton.tonalIcon(
+                    onPressed: () {
+                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RemindersHubScreen()));
+                    },
+                    icon: const Icon(Icons.notifications_active_outlined),
+                    label: const Text('مرکز یادآوری‌ها', style: TextStyle(fontFamily: 'Vazirmatn')),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+class GlobalSearchPage extends StatefulWidget {
+  const GlobalSearchPage({super.key});
+  @override
+  State<GlobalSearchPage> createState() => _GlobalSearchPageState();
+}
+
+class _GlobalSearchPageState extends State<GlobalSearchPage> {
+  final _ctrl = TextEditingController();
+  final _hits = <({String type, String title, String sub, VoidCallback open})>[];
+  bool _loading = false;
+  @override
+  void dispose() { _ctrl.dispose(); super.dispose(); }
+
+  Future<void> _run(String q) async {
+    if (q.trim().isEmpty) { setState(() => _hits.clear()); return; }
+    setState(() => _loading = true);
+    final hits = <({String type, String title, String sub, VoidCallback open})>[];
+    try {
+      await ExpenseStore.instance.load();
+      await CheckStore.instance.load();
+      await CalendarStore.instance.load();
+      final reminders = ReminderStore();
+      await reminders.load();
+      final store = await LocalStore.instance;
+      for (final e in ExpenseStore.instance.items) {
+        if (!faContains('${e.title} ${e.note ?? ''} ${e.category}', q)) continue;
+        hits.add((type: e.isIncome ? 'درآمد' : 'هزینه', title: e.title, sub: _money(e.amount), open: () {
+          Navigator.pop(context);
+          context.findAncestorStateOfType<_MainScaffoldState>()?.jumpToTab(2);
+        }));
+      }
+      for (final c in CheckStore.instance.items) {
+        if (!faContains('${c.personName} ${c.bankName ?? ''} ${c.checkNumber ?? ''} ${c.description ?? ''}', q)) continue;
+        hits.add((type: 'چک', title: c.personName.isEmpty ? 'چک' : c.personName, sub: '${_money(c.amount)} · ${c.statusLabel}', open: () {
+          Navigator.pop(context);
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => CheckDetailPage(checkId: c.id)));
+        }));
+      }
+      final raw = store.getString('tracked_loans_v1');
+      if (raw != null && raw.isNotEmpty) {
+        final list = jsonDecode(raw);
+        if (list is List) {
+          for (final e in list) {
+            if (e is! Map) continue;
+            final title = '${e['title'] ?? ''}';
+            if (!faContains('$title ${e['note'] ?? ''} ${e['bankName'] ?? ''}', q)) continue;
+            hits.add((type: 'تسهیلات', title: title, sub: '${e['bankName'] ?? 'وام'}', open: () {
+              Navigator.pop(context);
+              context.findAncestorStateOfType<_MainScaffoldState>()?.jumpToTab(1);
+            }));
+          }
+        }
+      }
+      for (final ev in CalendarStore.instance.events) {
+        if (!faContains('${ev.title} ${ev.note ?? ''}', q)) continue;
+        hits.add((type: 'رویداد', title: ev.title, sub: DateDiffLogic.formatJalali(ev.start), open: () {
+          Navigator.pop(context);
+          context.findAncestorStateOfType<_MainScaffoldState>()?.jumpToTab(3);
+        }));
+      }
+      for (final n in CalendarStore.instance.notes) {
+        if (!faContains('${n.title} ${n.body}', q)) continue;
+        hits.add((type: 'یادداشت', title: n.title, sub: n.body, open: () {
+          Navigator.pop(context);
+          context.findAncestorStateOfType<_MainScaffoldState>()?.jumpToTab(3);
+        }));
+      }
+      for (final r in reminders.items) {
+        if (!faContains(r.title, q)) continue;
+        hits.add((type: 'یادآوری', title: r.title, sub: r.enabled ? 'فعال' : 'خاموش', open: () {
+          Navigator.pop(context);
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RemindersHubScreen()));
+        }));
+      }
+    } catch (_) {}
+    if (mounted) setState(() { _hits..clear()..addAll(hits.take(80)); _loading = false; });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final groups = <String, List<({String type, String title, String sub, VoidCallback open})>>{};
+    for (final h in _hits) {
+      groups.putIfAbsent(h.type, () => []).add(h);
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: TextField(
+          controller: _ctrl,
+          autofocus: true,
+          style: const TextStyle(fontFamily: 'Vazirmatn'),
+          decoration: const InputDecoration(
+            hintText: 'جست‌وجو در تراکنش، چک، وام، تقویم…',
+            hintStyle: TextStyle(fontFamily: 'Vazirmatn'),
+            border: InputBorder.none,
+          ),
+          onChanged: (v) => Future.delayed(const Duration(milliseconds: 280), () {
+            if (_ctrl.text == v) _run(v);
+          }),
+          onSubmitted: _run,
+        ),
+      ),
+      body: _loading
+          ? const LinearProgressIndicator(minHeight: 2)
+          : _hits.isEmpty
+              ? Center(child: Text(_ctrl.text.isEmpty ? 'عبارت جست‌وجو را بنویسید' : 'موردی پیدا نشد', style: const TextStyle(fontFamily: 'Vazirmatn')))
+              : ListView(children: [
+                  for (final g in groups.entries) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                      child: Text(g.key, style: const TextStyle(fontFamily: 'Vazirmatn', fontWeight: FontWeight.w800)),
+                    ),
+                    for (final h in g.value)
+                      ListTile(
+                        title: Text(h.title, style: const TextStyle(fontFamily: 'Vazirmatn')),
+                        subtitle: Text(h.sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 12)),
+                        onTap: h.open,
+                      ),
+                  ],
+                ]),
+    );
+  }
+}
+
+class RemindersHubScreen extends StatefulWidget {
+  const RemindersHubScreen({super.key});
+  @override
+  State<RemindersHubScreen> createState() => _RemindersHubScreenState();
+}
+
+class _RemindersHubScreenState extends State<RemindersHubScreen> {
+  bool _loading = true;
+  final _rows = <({String type, String title, String when})>[];
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    final rows = <({String type, String title, String when})>[];
+    final today = DateTime.now();
+    try {
+      await CheckStore.instance.load();
+      await CalendarStore.instance.load();
+      final reminders = ReminderStore();
+      await reminders.load();
+      final store = await LocalStore.instance;
+      for (final c in CheckStore.instance.items) {
+        if (!c.remindersEnabled || CheckStatus.isFinal(c.status)) continue;
+        rows.add((type: 'چک', title: c.personName.isEmpty ? 'چک' : c.personName, when: DateDiffLogic.formatJalali(c.dueDate)));
+      }
+      final raw = store.getString('tracked_loans_v1');
+      if (raw != null && raw.isNotEmpty) {
+        final list = jsonDecode(raw);
+        if (list is List) {
+          for (final e in list) {
+            if (e is! Map) continue;
+            final title = '${e['title'] ?? 'تسهیلات'}';
+            final months = (e['months'] as num?)?.toInt() ?? 0;
+            final paymentDay = (e['paymentDay'] as num?)?.toInt() ?? 1;
+            final start = DateTime.tryParse('${e['start'] ?? ''}');
+            if (start == null) continue;
+            final paid = <int>{};
+            final pr = e['paidIndices'];
+            if (pr is List) for (final x in pr) { if (x is num) paid.add(x.toInt()); }
+            final startJ = Jalali.fromDateTime(start);
+            for (var i = 0; i < months; i++) {
+              if (paid.contains(i)) continue;
+              final jm = startJ.addMonths(i);
+              final day = paymentDay.clamp(1, jm.monthLength);
+              final due = Jalali(jm.year, jm.month, day).toDateTime();
+              if (due.isBefore(today.subtract(const Duration(days: 1)))) continue;
+              rows.add((type: 'قسط', title: '$title · قسط ${i + 1}', when: DateDiffLogic.formatJalali(due)));
+              break;
+            }
+          }
+        }
+      }
+      for (final ev in CalendarStore.instance.events) {
+        if (ev.reminderMinutes <= 0) continue;
+        rows.add((type: 'رویداد', title: ev.title, when: DateDiffLogic.formatJalali(ev.start)));
+      }
+      for (final r in reminders.items.where((e) => e.enabled)) {
+        rows.add((type: 'یادآوری', title: r.title, when: DateDiffLogic.formatJalali(r.dueDate)));
+      }
+    } catch (_) {}
+    if (mounted) setState(() { _rows..clear()..addAll(rows); _loading = false; });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('مرکز یادآوری‌ها'), actions: [IconButton(icon: const Icon(Icons.refresh), onPressed: _load)]),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(12),
+              children: [
+                const Card(child: ListTile(
+                  leading: Icon(Icons.info_outline),
+                  title: Text('جمع‌آوری یادآوری‌های موجود برنامه — سیستم موازی نیست', style: TextStyle(fontFamily: 'Vazirmatn', fontSize: 13)),
+                )),
+                if (_rows.isEmpty)
+                  const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('یادآوری فعالی نیست', style: TextStyle(fontFamily: 'Vazirmatn'))))
+                else
+                  for (final r in _rows)
+                    Card(child: ListTile(
+                      title: Text(r.title, style: const TextStyle(fontFamily: 'Vazirmatn')),
+                      subtitle: Text('${r.type} · ${r.when}', style: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 12)),
+                    )),
+              ],
+            ),
+    );
+  }
+}
+
 class MainScaffold extends StatefulWidget {
   const MainScaffold({super.key});
 
@@ -18101,6 +19061,27 @@ class _MainScaffoldState extends State<MainScaffold> {
     SettingsScreen(),
   ];
 
+  void jumpToTab(int index) {
+    if (index < 0 || index >= _screens.length) return;
+    setState(() => _currentIndex = index);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHomeTab();
+  }
+
+  Future<void> _loadHomeTab() async {
+    try {
+      final store = await LocalStore.instance;
+      final v = store.getInt('home_tab_v1');
+      if (v != null && v >= 0 && v < _screens.length && mounted) {
+        setState(() => _currentIndex = v);
+      }
+    } catch (_) {}
+  }
+
   @override
   Widget build(BuildContext context) {
     final isLandscape = MediaQuery.of(context).orientation == Orientation.landscape;
@@ -18115,6 +19096,7 @@ class _MainScaffoldState extends State<MainScaffold> {
           ? null 
           : BottomNavigationBar(
               currentIndex: _currentIndex,
+              type: BottomNavigationBarType.fixed,
               onTap: (index) {
                 HapticFeedback.selectionClick();
                 setState(() => _currentIndex = index);

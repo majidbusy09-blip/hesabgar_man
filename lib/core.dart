@@ -156,6 +156,110 @@ class LocalStore {
     }
   }
 
+  /// فهرست کلیدهای فعلی (برای پشتیبان کامل)
+  List<String> get keys => List<String>.unmodifiable(_data.keys);
+
+  /// تصویر لحظه‌ای از کل داده (کلون سطحی JSON-friendly)
+  Map<String, dynamic> snapshot() {
+    final out = <String, dynamic>{};
+    for (final e in _data.entries) {
+      final v = e.value;
+      if (v is String || v is num || v is bool || v == null) {
+        out[e.key] = v;
+      } else {
+        try {
+          out[e.key] = jsonDecode(jsonEncode(v));
+        } catch (_) {
+          out[e.key] = v.toString();
+        }
+      }
+    }
+    return out;
+  }
+
+  /// جایگزینی چند کلید در یک flush — در شکست، مقادیر قبلی همان کلیدها برمی‌گردند
+  Future<void> applyStringMap(Map<String, String> updates) async {
+    if (updates.isEmpty) return;
+    final prev = <String, dynamic>{};
+    final removed = <String>{};
+    for (final e in updates.entries) {
+      if (_data.containsKey(e.key)) {
+        prev[e.key] = _data[e.key];
+      } else {
+        removed.add(e.key);
+      }
+      _data[e.key] = e.value;
+    }
+    try {
+      await _flush();
+    } catch (err) {
+      for (final e in prev.entries) {
+        _data[e.key] = e.value;
+      }
+      for (final k in removed) {
+        _data.remove(k);
+      }
+      rethrow;
+    }
+  }
+
+
+  /// اعمال هم‌زمان کلیدهای رشته‌ای و نوع‌دار در یک flush؛ برای restore گروهی
+  Future<void> applyValueMap(Map<String, dynamic> updates) async {
+    if (updates.isEmpty) return;
+    final prev = <String, dynamic>{};
+    final absent = <String>{};
+    for (final e in updates.entries) {
+      if (_data.containsKey(e.key)) {
+        prev[e.key] = _data[e.key];
+      } else {
+        absent.add(e.key);
+      }
+      _data[e.key] = e.value;
+    }
+    try {
+      await _flush();
+    } catch (err) {
+      for (final e in prev.entries) {
+        _data[e.key] = e.value;
+      }
+      for (final key in absent) {
+        _data.remove(key);
+      }
+      rethrow;
+    }
+  }
+
+  /// بازگردانی کامل از snapshot (برای rollback بازیابی)
+  Future<void> restoreSnapshot(Map<String, dynamic> snap, {Iterable<String>? onlyKeys}) async {
+    final keys = onlyKeys?.toList() ?? snap.keys.toList();
+    final prev = <String, dynamic>{};
+    final wasAbsent = <String>{};
+    for (final k in keys) {
+      if (_data.containsKey(k)) {
+        prev[k] = _data[k];
+      } else {
+        wasAbsent.add(k);
+      }
+      if (snap.containsKey(k)) {
+        _data[k] = snap[k];
+      } else {
+        _data.remove(k);
+      }
+    }
+    try {
+      await _flush();
+    } catch (err) {
+      for (final e in prev.entries) {
+        _data[e.key] = e.value;
+      }
+      for (final k in wasAbsent) {
+        _data.remove(k);
+      }
+      rethrow;
+    }
+  }
+
   static final Object _absent = Object();
 }
 

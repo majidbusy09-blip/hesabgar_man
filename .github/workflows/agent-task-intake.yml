@@ -19,4 +19,4 @@ jobs:
       contents: read
       issues: read
     secrets:
-      JET_AI_CONTROL_PLANE_WRITE_TOKEN: §{{ secrets.JET_AI_CONTROL_PLANE_WRITE_TOKEN }}
+      JET_AI_CONTROL_PLANE_WRITE_TOKEN: ${{ secrets.JET_AI_CONTROL_PLANE_WRITE_TOKEN }}

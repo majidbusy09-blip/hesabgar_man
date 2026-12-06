@@ -15103,12 +15103,21 @@ class FinancialDataPort {
       if (entry.key is! String || !allowedData.contains(entry.key)) {
         throw FormatException('کلید دادهٔ ناشناخته در پشتیبان');
       }
-      if (entry.value is String) {
+      dynamic decodedValue = entry.value;
+      if (decodedValue is String) {
         try {
-          jsonDecode(entry.value as String);
+          decodedValue = jsonDecode(decodedValue);
         } catch (_) {
           throw FormatException('دادهٔ ${entry.key} قالب JSON معتبر ندارد');
         }
+      }
+      const objectDataKeys = {'cal_settings_v1', 'cal_dhikr_v1'};
+      if (objectDataKeys.contains(entry.key)) {
+        if (decodedValue is! Map) {
+          throw FormatException('ساختار دادهٔ ${entry.key} باید یک شیء JSON باشد');
+        }
+      } else if (decodedValue is! List) {
+        throw FormatException('ساختار دادهٔ ${entry.key} باید یک فهرست JSON باشد');
       }
     }
 

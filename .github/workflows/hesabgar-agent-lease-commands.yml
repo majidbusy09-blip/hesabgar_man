@@ -172,7 +172,7 @@ jobs:
   deliver-session:
     needs: lease-command
     if: needs['lease-command'].outputs.session_artifact_name != ''
-    uses: majidbusy09-blip/jetconfig-vpn/.github/workflows/session-delivery-gateway.yml@ed648625c287d1aaeb468eebd661749ef9534544
+    uses: majidbusy09-blip/jetconfig-vpn/.github/workflows/session-delivery-gateway.yml@54b484ec262281ddccc30462e3c2bad2fa064b11
     with:
       central_ref: 1bfa76c566577f035aec0cb40f42c94c33251822
       session_artifact_name: ${{ needs['lease-command'].outputs.session_artifact_name }}

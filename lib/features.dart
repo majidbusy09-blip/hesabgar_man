@@ -18636,7 +18636,7 @@ class OverviewData {
               final key = due.millisecondsSinceEpoch;
               loanOut[key] = (loanOut[key] ?? 0) + monthly;
               final diff = due.difference(today).inDays;
-              if (diff >= 0 && diff <= 7) { loanSoonN++; loanSoonAmt += monthly; }
+              if (diff >= 0 && diff < 7) { loanSoonN++; loanSoonAmt += monthly; }
             }
           }
         }
@@ -18655,7 +18655,7 @@ class OverviewData {
       } else {
         checkIn[key] = (checkIn[key] ?? 0) + c.amount;
       }
-      if (diff >= 0 && diff <= 7) { checkSoonN++; checkSoonAmt += c.amount; }
+      if (diff >= 0 && diff < 7) { checkSoonN++; checkSoonAmt += c.amount; }
     }
 
     final plannedOut = <int, double>{}; final plannedIn = <int, double>{};

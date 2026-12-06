@@ -3,6 +3,18 @@ name: Build APK and AAB
 on:
   push:
     branches: [ main, build-intake-20261130, test/hesabgar-release-center-import-20261206 ]
+  pull_request:
+    branches: [ main ]
+    paths:
+      - "lib/**"
+      - "assets/**"
+      - "tool/**"
+      - "android/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "flutter_launcher_icons.yaml"
+      - "l10n.yaml"
+      - "build.yaml"
     # Signed packaging is only for application/build inputs. Workflow-only,
     # documentation-only, and test-only changes use their own validation jobs.
     paths:

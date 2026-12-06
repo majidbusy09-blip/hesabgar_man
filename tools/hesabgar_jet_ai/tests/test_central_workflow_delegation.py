@@ -8,14 +8,14 @@ LEASE_WORKFLOW = ROOT / ".github/workflows/hesabgar-agent-lease-commands.yml"
 INTAKE_WORKFLOW = ROOT / ".github/workflows/agent-task-intake.yml"
 ADAPTER_WORKFLOW = ROOT / ".github/workflows/hesabgar-agent-adapter.yml"
 CENTRAL_SESSION_SHA = "6a53af4f843ca1fdfc571f39b10f0f0b22ace4bc"
-CENTRAL_INTAKE_SHA = "6a53af4f843ca1fdfc571f39b10f0f0b22ace4bc"
+PUBLIC_INTAKE_SHA = "7b966503ed31b907afaf158f4ec2027cba8d9aac"
 CENTRAL_SESSION = (
     "majidbusy09-blip/project-control-plane/.github/workflows/"
     "session-delivery-reusable.yml@" + CENTRAL_SESSION_SHA
 )
-CENTRAL_INTAKE = (
-    "majidbusy09-blip/project-control-plane/.github/workflows/"
-    "task-intake-reusable.yml@" + CENTRAL_INTAKE_SHA
+PUBLIC_INTAKE = (
+    "majidbusy09-blip/jetconfig-vpn/.github/workflows/"
+    "agent-task-intake-reusable.yml@" + PUBLIC_INTAKE_SHA
 )
 
 
@@ -38,12 +38,14 @@ class CentralWorkflowDelegationTests(unittest.TestCase):
         self.assertIn('json.dumps(source, ensure_ascii=False, sort_keys=True) + "\\n"', workflow)
         self.assertIn('output.write("artifact_name=" + os.environ["ARTIFACT_NAME"] + "\\n")', workflow)
 
-    def test_task_intake_delegates_to_central_fast_forward_only_workflow(self):
+    def test_task_intake_uses_the_public_gateway_at_an_immutable_commit(self):
         workflow = INTAKE_WORKFLOW.read_text(encoding="utf-8")
-        self.assertIn("uses: " + CENTRAL_INTAKE, workflow)
-        self.assertIn("event_json: ${{ toJSON(github.event) }}", workflow)
-        self.assertIn("central_ref: " + CENTRAL_INTAKE_SHA, workflow)
-        self.assertIn("persist: true", workflow)
+        self.assertIn("uses: " + PUBLIC_INTAKE, workflow)
+        self.assertIn("issues:", workflow)
+        self.assertIn("types: [labeled, edited]", workflow)
+        self.assertIn("JET_AI_CONTROL_PLANE_WRITE_TOKEN: ${{ secrets.JET_AI_CONTROL_PLANE_WRITE_TOKEN }}", workflow)
+        self.assertNotIn("project-control-plane/.github/workflows/task-intake-reusable.yml@", workflow)
+        self.assertNotIn("event_json:", workflow)
         self.assertNotIn("git merge", workflow)
         self.assertNotIn("git rebase", workflow)
 

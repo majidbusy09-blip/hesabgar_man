@@ -1,4 +1,4 @@
-name: JET AI - Hesabgar Central Task Intake
+name: JET AI - Hesabgar Public Task Intake
 
 on:
   issues:
@@ -14,10 +14,9 @@ jobs:
       github.event.issue.pull_request == null &&
       github.event.issue.state == 'open' &&
       contains(github.event.issue.labels.*.name, 'agent-task')
-    uses: majidbusy09-blip/project-control-plane/.github/workflows/task-intake-reusable.yml@6a53af4f843ca1fdfc571f39b10f0f0b22ace4bc
-    with:
-      event_json: ${{ toJSON(github.event) }}
-      central_ref: 6a53af4f843ca1fdfc571f39b10f0f0b22ace4bc
-      persist: true
+    uses: majidbusy09-blip/jetconfig-vpn/.github/workflows/agent-task-intake-reusable.yml@7b966503ed31b907afaf158f4ec2027cba8d9aac
+    permissions:
+      contents: read
+      issues: read
     secrets:
       JET_AI_CONTROL_PLANE_WRITE_TOKEN: ${{ secrets.JET_AI_CONTROL_PLANE_WRITE_TOKEN }}

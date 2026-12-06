@@ -16844,7 +16844,9 @@ class SettingsScreen extends StatelessWidget {
                       try {
                         await Share.shareXFiles([XFile(file.path)],
                             subject: 'تراکنش‌های حسابگر من');
-                      } catch (_) {}
+                      } catch (_) {
+                        await Clipboard.setData(ClipboardData(text: csv));
+                      }
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                           content: Text('CSV ذخیره شد:

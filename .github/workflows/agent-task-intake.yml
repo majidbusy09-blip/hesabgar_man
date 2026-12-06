@@ -14,7 +14,7 @@ jobs:
       github.event.issue.pull_request == null &&
       github.event.issue.state == 'open' &&
       contains(github.event.issue.labels.*.name, 'agent-task')
-    uses: majidbusy09-blip/jetconfig-vpn/.github/workflows/agent-task-intake-reusable.yml@6975c36717684883313268a060d42a3cb946b5a2
+    uses: majidbusy09-blip/jetconfig-vpn/.github/workflows/agent-task-intake-reusable.yml@8aaa0057b8ba57a5d758e5e66992e82a037eacd3
     permissions:
       contents: read
       issues: read

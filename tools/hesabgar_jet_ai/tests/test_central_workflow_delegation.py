@@ -8,10 +8,10 @@ LEASE_WORKFLOW = ROOT / ".github/workflows/hesabgar-agent-lease-commands.yml"
 INTAKE_WORKFLOW = ROOT / ".github/workflows/agent-task-intake.yml"
 ADAPTER_WORKFLOW = ROOT / ".github/workflows/hesabgar-agent-adapter.yml"
 CENTRAL_SESSION_SHA = "1bfa76c566577f035aec0cb40f42c94c33251822"
-PUBLIC_INTAKE_SHA = "ed648625c287d1aaeb468eebd661749ef9534544"
+PUBLIC_INTAKE_SHA = "54b484ec262281ddccc30462e3c2bad2fa064b11"
 CENTRAL_SESSION = (
     "majidbusy09-blip/jetconfig-vpn/.github/workflows/"
-    "session-delivery-gateway.yml@" + "ed648625c287d1aaeb468eebd661749ef9534544"
+    "session-delivery-gateway.yml@" + "54b484ec262281ddccc30462e3c2bad2fa064b11"
 )
 PUBLIC_INTAKE = (
     "majidbusy09-blip/jetconfig-vpn/.github/workflows/"

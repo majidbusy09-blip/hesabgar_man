@@ -15,6 +15,18 @@ on:
       - "flutter_launcher_icons.yaml"
       - "l10n.yaml"
       - "build.yaml"
+  pull_request:
+    branches: [ main ]
+    paths:
+      - "lib/**"
+      - "assets/**"
+      - "tool/**"
+      - "android/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "flutter_launcher_icons.yaml"
+      - "l10n.yaml"
+      - "build.yaml"
   workflow_dispatch:
     inputs:
       publish_release:

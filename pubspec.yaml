@@ -59,3 +59,4 @@ flutter:
           weight: 700
 
 # CI: retrigger PR APK build after enabling pull_request workflow
+# CI: trigger isolated test APK build after enabling test/** push

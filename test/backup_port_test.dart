@@ -130,5 +130,27 @@ void main() {
         throwsA(isA<FormatException>()),
       );
     });
+
+    test('rejects wrong JSON shape for list data', () {
+      expect(
+        () => FinancialDataPort.validateBackupObject({
+          'app': 'hesabgar_man',
+          'formatVersion': 2,
+          'data': {'expenses_v2': {'amount': 10}},
+        }),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('accepts object-shaped calendar settings', () {
+      expect(
+        () => FinancialDataPort.validateBackupObject({
+          'app': 'hesabgar_man',
+          'formatVersion': 2,
+          'data': {'cal_settings_v1': {'weekStart': 6}},
+        }),
+        returnsNormally,
+      );
+    });
   });
 }

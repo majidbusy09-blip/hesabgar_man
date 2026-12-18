@@ -106,16 +106,12 @@ class CalcNum {
   static String plainNumber(double value) {
     if (value.isNaN || value.isInfinite) return '0';
     if (value == 0) return '0';
-    final abs = value.abs();
     final nearest = value.roundToDouble();
-    // مقادیر بسیار کوچک نباید به‌خاطر epsilon به صفر گرد شوند.
-    if (abs >= _sciLow &&
+    if (nearest != 0 &&
         (value - nearest).abs() < _intEps &&
-        abs < 1e15) {
+        value.abs() < 1e15) {
       return nearest.toInt().toString();
     }
-    // برای عبارت داخلی، نمایش ده‌دهی کامل حفظ می‌شود تا مقدار کوچک صفر نشود.
-    if (abs < _sciLow) return _expandExponential(value.toString());
     var s = value.toStringAsFixed(12);
     if (s.contains('.')) {
       s = s.replaceAll(RegExp(r'0+$'), '');
@@ -132,7 +128,7 @@ class CalcNum {
     final abs = value.abs();
 
     final nearest = value.roundToDouble();
-    if (abs >= _sciLow &&
+    if (nearest != 0 &&
         (value - nearest).abs() < _intEps &&
         abs < 1e15) {
       return groupDigits(nearest.toInt().toString());
@@ -148,33 +144,6 @@ class CalcNum {
       s = s.replaceAll(RegExp(r'\.$'), '');
     }
     return groupDigits(s);
-  }
-
-  /// نماد علمی را برای عبارت داخلی به رشته ده‌دهی بدون افت مقدار تبدیل می‌کند.
-  static String _expandExponential(String input) {
-    final match = RegExp(r'^(-?)(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$').firstMatch(input);
-    if (match == null) return input;
-
-    final sign = match.group(1) ?? '';
-    final integer = match.group(2)!;
-    final fraction = match.group(3) ?? '';
-    final exponent = int.parse(match.group(4)!);
-    final digits = '$integer$fraction';
-    final decimalIndex = integer.length + exponent;
-
-    late String expanded;
-    if (decimalIndex <= 0) {
-      expanded = '0.${List.filled(-decimalIndex, '0').join()}$digits';
-    } else if (decimalIndex >= digits.length) {
-      expanded = '$digits${List.filled(decimalIndex - digits.length, '0').join()}';
-    } else {
-      expanded = '${digits.substring(0, decimalIndex)}.${digits.substring(decimalIndex)}';
-    }
-    if (expanded.contains('.')) {
-      expanded = expanded.replaceAll(RegExp(r'0+$'), '');
-      expanded = expanded.replaceAll(RegExp(r'\.$'), '');
-    }
-    return '$sign$expanded';
   }
 
   static String _scientific(double value) {
@@ -3957,6 +3926,38 @@ class _LoanTabState extends State<_LoanTab> {
     return sum;
   }
 
+  /// تعداد اقساطی که تاریخ سررسیدشان گذشته و هنوز پرداخت نشده‌اند.
+  int get _overdueInstallmentCount {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    var count = 0;
+    for (final loan in _loans) {
+      for (var i = 0; i < loan.months; i++) {
+        if (loan.isPaid(i)) continue;
+        final due = loan.dueDateForIndex(i);
+        final dueDay = DateTime(due.year, due.month, due.day);
+        if (dueDay.isBefore(today)) count++;
+      }
+    }
+    return count;
+  }
+
+  /// مجموع مبلغ اقساط سررسیدگذشته و پرداخت‌نشده.
+  double get _overdueInstallmentAmount {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    var amount = 0.0;
+    for (final loan in _loans) {
+      for (var i = 0; i < loan.months; i++) {
+        if (loan.isPaid(i)) continue;
+        final due = loan.dueDateForIndex(i);
+        final dueDay = DateTime(due.year, due.month, due.day);
+        if (dueDay.isBefore(today)) amount += loan.monthlyPayment;
+      }
+    }
+    return amount;
+  }
+
   /// باقی‌مانده اقساط این ماه (هنوز پرداخت‌نشده)
   double get _thisMonthInstallmentsTotal {
     final jNow = Jalali.fromDateTime(DateTime.now());
@@ -5639,6 +5640,8 @@ class _LoanTabState extends State<_LoanTab> {
     final monthDue = _thisMonthInstallmentsDue;
     final monthPaid = _thisMonthInstallmentsPaid;
     final monthTotal = _thisMonthInstallmentsTotal; // باقی‌مانده
+    final overdueCount = _overdueInstallmentCount;
+    final overdueAmount = _overdueInstallmentAmount;
     final jNow = Jalali.fromDateTime(DateTime.now());
     final sortedLoans = [..._loans]
       ..sort((a, b) {
@@ -5962,6 +5965,89 @@ class _LoanTabState extends State<_LoanTab> {
           ),
         );
       }),
+
+      // —— اقساط معوق (سررسید گذشته و پرداخت‌نشده) ——
+      if (overdueCount > 0) ...[
+        const SizedBox(height: 10),
+        Card(
+          elevation: 0,
+          color: const Color(0xFFFFEBEE),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(color: const Color(0xFFC62828).withValues(alpha: 0.25)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFC62828).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(Icons.warning_amber_rounded,
+                          color: Color(0xFFC62828), size: 22),
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'اقساط معوق',
+                        style: TextStyle(
+                          fontFamily: 'Vazirmatn',
+                          fontWeight: FontWeight.w900,
+                          fontSize: 15,
+                          color: Color(0xFFB71C1C),
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFC62828).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        '$overdueCount قسط',
+                        style: const TextStyle(
+                          fontFamily: 'Vazirmatn',
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                          color: Color(0xFFC62828),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  _money(overdueAmount),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontFamily: 'Vazirmatn',
+                    fontWeight: FontWeight.w900,
+                    fontSize: 22,
+                    color: Color(0xFFC62828),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'مبلغ اقساطی که سررسیدشان گذشته و هنوز پرداخت نشده',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'Vazirmatn',
+                    fontSize: 12,
+                    color: scheme.onSurface.withValues(alpha: 0.55),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
 
       if (_duesNext7Days.isNotEmpty) ...[
         Card(
@@ -9783,7 +9869,7 @@ class _ExpensesScreenState extends State<ExpensesScreen>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('مدیریت مالی من'),
+        title: const Text('درآمد و هزینه'),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -9860,7 +9946,7 @@ class _ExpensesScreenState extends State<ExpensesScreen>
                 children: [
                   ListTile(
                     leading: const Icon(Icons.arrow_upward, color: Colors.red),
-                    title: const Text('ثبت هزینه',
+                    title: const Text('ثبت درآمد و هزینه',
                         style: TextStyle(fontFamily: 'Vazirmatn')),
                     onTap: () => Navigator.pop(ctx, 'expense'),
                   ),
@@ -12690,9 +12776,9 @@ class _ExpensesScreenState extends State<ExpensesScreen>
           Row(
             children: [
               IconButton.filledTonal(
-                tooltip: 'سال بعد',
-                onPressed: () => setState(() => _reportYear++),
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                tooltip: 'سال قبل',
+                onPressed: () => setState(() => _reportYear--),
+                icon: const Icon(Icons.arrow_forward_ios_rounded, size: 18),
               ),
               Expanded(
                 child: Text(
@@ -12706,9 +12792,9 @@ class _ExpensesScreenState extends State<ExpensesScreen>
                 ),
               ),
               IconButton.filledTonal(
-                tooltip: 'سال قبل',
-                onPressed: () => setState(() => _reportYear--),
-                icon: const Icon(Icons.arrow_forward_ios_rounded, size: 18),
+                tooltip: 'سال بعد',
+                onPressed: () => setState(() => _reportYear++),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
               ),
             ],
           ),
@@ -13925,13 +14011,14 @@ class _JalaliPickerSheetState extends State<_JalaliPickerSheet> {
             ),
           ),
           const SizedBox(height: 12),
-          // هم‌راستا با تقویم اصلی: راست=ماه بعد، چپ=ماه قبل (RTL)
+          // یکدست: چپ صفحه=ماه بعد، راست صفحه=ماه قبل
           Row(
             children: [
+              // در RTL: اول = راست صفحه = ماه قبل
               IconButton.filledTonal(
-                tooltip: 'ماه بعد',
-                onPressed: () => _shiftMonth(1),
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                tooltip: 'ماه قبل',
+                onPressed: () => _shiftMonth(-1),
+                icon: const Icon(Icons.arrow_forward_ios_rounded, size: 18),
               ),
               Expanded(
                 child: Column(
@@ -13974,10 +14061,11 @@ class _JalaliPickerSheetState extends State<_JalaliPickerSheet> {
                   ],
                 ),
               ),
+              // در RTL: آخر = چپ صفحه = ماه بعد
               IconButton.filledTonal(
-                tooltip: 'ماه قبل',
-                onPressed: () => _shiftMonth(-1),
-                icon: const Icon(Icons.arrow_forward_ios_rounded, size: 18),
+                tooltip: 'ماه بعد',
+                onPressed: () => _shiftMonth(1),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
               ),
             ],
           ),
@@ -15052,6 +15140,7 @@ class FinancialDataPort {
   /// تنظیمات و شخصی‌سازی لازم برای بازسازی تجربه
   static const settingsKeys = [
     'calc_history_v1',
+    'home_tab_v1',
     'currency_unit_v1',
     'feedback_haptic',
     'feedback_sound',
@@ -15062,8 +15151,6 @@ class FinancialDataPort {
     'theme_custom_dark',
     'theme_image_path',
     'theme_use_custom',
-    // تنظیم صفحه شروع که در مرحله B اضافه شد
-    'home_tab_v1',
   ];
 
   /// همه کلیدهای رشته‌ای/JSON که در پشتیبان می‌آیند
@@ -15078,7 +15165,7 @@ class FinancialDataPort {
       throw FormatException('فایل پشتیبان نامعتبر است');
     }
     final map = Map<String, dynamic>.from(decoded);
-    if (map['app'] != 'hesabgar_man') {
+    if (map['app'] != null && map['app'] != 'hesabgar_man') {
       throw FormatException('این فایل برای حسابگر من نیست');
     }
     final data = map['data'];
@@ -15086,7 +15173,7 @@ class FinancialDataPort {
       throw FormatException('بخش data در پشتیبان پیدا نشد');
     }
     final fv = map['formatVersion'];
-    if (fv != null && fv is! int && fv is! num) {
+    if (fv != null && fv is! num) {
       throw FormatException('نسخه ساختار پشتیبان نامعتبر است');
     }
     if (fv is num && fv != fv.toInt()) {
@@ -15098,58 +15185,58 @@ class FinancialDataPort {
           'نسخه پشتیبان ($version) پشتیبانی نمی‌شود؛ حداکثر پشتیبانی‌شده $formatVersion است');
     }
 
-    final allowedData = <String>{...dataKeys, ...calendarKeys};
-    for (final entry in data.entries) {
-      if (entry.key is! String || !allowedData.contains(entry.key)) {
-        throw FormatException('کلید دادهٔ ناشناخته در پشتیبان');
-      }
-      dynamic decodedValue = entry.value;
-      if (decodedValue is String) {
-        try {
-          decodedValue = jsonDecode(decodedValue);
-        } catch (_) {
-          throw FormatException('دادهٔ ${entry.key} قالب JSON معتبر ندارد');
-        }
-      }
-      const objectDataKeys = {'cal_settings_v1', 'cal_dhikr_v1'};
-      if (objectDataKeys.contains(entry.key)) {
-        if (decodedValue is! Map) {
-          throw FormatException('ساختار دادهٔ ${entry.key} باید یک شیء JSON باشد');
-        }
-      } else if (decodedValue is! List) {
-        throw FormatException('ساختار دادهٔ ${entry.key} باید یک فهرست JSON باشد');
-      }
+    // فقط کلیدهای تنظیمات شناخته‌شده اجازهٔ ورود به ذخیره‌سازی را دارند.
+    final settings = map['settings'];
+    if (settings != null && settings is! Map) {
+      throw FormatException('ساختار تنظیمات پشتیبان نامعتبر است');
     }
-
-    final rawSettings = map['settings'];
-    if (rawSettings != null && rawSettings is! Map) {
-      throw FormatException('بخش settings در پشتیبان نامعتبر است');
-    }
-    if (rawSettings is Map) {
-      for (final entry in rawSettings.entries) {
-        if (entry.key is! String || !settingsKeys.contains(entry.key)) {
+    if (settings is Map) {
+      for (final key in settings.keys) {
+        if (key is! String || !settingsKeys.contains(key)) {
           throw FormatException('کلید تنظیمات ناشناخته در پشتیبان');
         }
-        final value = entry.value;
-        if (value != null && value is! String && value is! num && value is! bool) {
-          throw FormatException('نوع مقدار تنظیمات ${entry.key} پشتیبانی نمی‌شود');
+      }
+    }
+
+    // داده‌های فهرستی باید واقعاً آرایه باشند؛ تنظیمات تقویم در نسخه‌های
+    // مختلف هم به شکل Map و هم List ذخیره شده‌اند.
+    for (final e in data.entries) {
+      if (e.key is! String) {
+        throw FormatException('کلید داده در پشتیبان نامعتبر است');
+      }
+      dynamic value = e.value;
+      if (value is String) {
+        try {
+          value = jsonDecode(value);
+        } catch (_) {
+          throw FormatException('دادهٔ کلید ${e.key} در پشتیبان خراب است');
+        }
+      }
+      if (e.key == 'cal_settings_v1') {
+        if (value is! Map && value is! List) {
+          throw FormatException('ساختار تنظیمات تقویم نامعتبر است');
+        }
+      } else if (dataKeys.contains(e.key) || calendarKeys.contains(e.key)) {
+        if (value is! List) {
+          throw FormatException('ساختار فهرست ${e.key} در پشتیبان نامعتبر است');
         }
       }
     }
 
-    final rawImages = map['checkImages'];
-    if (rawImages != null && rawImages is! Map) {
-      throw FormatException('بخش تصاویر پشتیبان نامعتبر است');
+    // قبل از هر عملیات بازیابی، تمام payloadهای تصویر را اعتبارسنجی کن.
+    final images = map['checkImages'];
+    if (images != null && images is! Map) {
+      throw FormatException('ساختار تصاویر پشتیبان نامعتبر است');
     }
-    if (rawImages is Map) {
-      for (final entry in rawImages.entries) {
+    if (images is Map) {
+      for (final entry in images.entries) {
         if (entry.key is! String || entry.value is! String) {
           throw FormatException('اطلاعات تصویر در پشتیبان نامعتبر است');
         }
         try {
           base64Decode(entry.value as String);
         } catch (_) {
-          throw FormatException('دادهٔ یکی از تصاویر پشتیبان خراب است');
+          throw FormatException('دادهٔ تصویر در پشتیبان خراب است');
         }
       }
     }
@@ -15321,14 +15408,30 @@ class FinancialDataPort {
       {bool replace = true}) async {
     final decoded = jsonDecode(raw);
     final map = validateBackupObject(decoded);
-    final version = (map['formatVersion'] as num?)?.toInt() ?? 1;
     final data = Map<String, dynamic>.from(map['data'] as Map);
     final settings = map['settings'] is Map
         ? Map<String, dynamic>.from(map['settings'] as Map)
         : <String, dynamic>{};
 
     final store = await LocalStore.instance;
+
+    // تصویر ایمنی از همه کلیدهای تحت مدیریت + نوشتن فایل
     final safetyKeys = allManagedKeys;
+    final safetySnap = <String, dynamic>{};
+    for (final k in safetyKeys) {
+      if (store.keys.contains(k) || store.getString(k) != null) {
+        final s = store.getString(k);
+        if (s != null) {
+          safetySnap[k] = s;
+        } else {
+          final i = store.getInt(k);
+          if (i != null) safetySnap[k] = i;
+          final b = store.getBool(k);
+          if (b != null) safetySnap[k] = b;
+        }
+      }
+    }
+    // snapshot کامل‌تر
     final fullSnap = store.snapshot();
     final safetyJson = await buildBackupJson();
     await writeToDocuments('hesabgar_autosave_before_restore.json', safetyJson);
@@ -15338,91 +15441,90 @@ class FinancialDataPort {
       debugPrint('versioned safety backup: $e');
     }
 
-    // تمام تغییرات داده و تنظیمات ابتدا آماده می‌شوند و با یک flush اعمال خواهند شد.
-    final updates = <String, dynamic>{};
+    // آماده‌سازی payload رشته‌ای
+    final stringUpdates = <String, String>{};
     for (final k in keys) {
       if (!data.containsKey(k)) {
-        // بکاپ v1 تقویم را نمی‌شناخت؛ داده‌های جدیدتر کاربر را پاک نکن.
-        if (replace && (version >= 2 || dataKeys.contains(k))) {
-          updates[k] = '[]';
-        }
+        if (replace) stringUpdates[k] = '[]';
         continue;
       }
-      final value = data[k];
-      final encoded = value is String ? value : jsonEncode(value);
+      final val = data[k];
+      final encoded = val is String ? val : jsonEncode(val);
+      // اعتبارسنجی JSON
       try {
         jsonDecode(encoded);
       } catch (_) {
         throw FormatException('دادهٔ کلید $k در پشتیبان خراب است');
       }
-      updates[k] = encoded;
+      stringUpdates[k] = encoded;
     }
 
-    for (final k in settingsKeys) {
-      if (settings.containsKey(k)) {
-        updates[k] = settings[k];
-      } else if (replace && version >= 2) {
-        updates[k] = null;
-      }
-    }
-
-    final createdFiles = <File>[];
     try {
-      // تصاویر با نام یکتا ذخیره می‌شوند تا فایل‌های فعلی کاربر overwrite نشوند.
-      final images = map['checkImages'];
-      if (images is Map && images.isNotEmpty) {
-        final dir = await getApplicationDocumentsDirectory();
-        final folder = Directory(p.join(dir.path, 'check_images'));
-        if (!await folder.exists()) await folder.create(recursive: true);
-        final stamp = DateTime.now().microsecondsSinceEpoch;
-        final pathMap = <String, String>{};
-        var index = 0;
-        for (final entry in images.entries) {
-          final oldPath = entry.key as String;
-          final bytes = base64Decode(entry.value as String);
-          if (oldPath.startsWith('__theme_bg__:')) {
-            final original = oldPath.substring('__theme_bg__:'.length);
-            final ext = p.extension(original);
-            final name = 'theme_restore_${stamp}_${index++}$ext';
-            final file = File(p.join(dir.path, name));
-            await file.writeAsBytes(bytes, flush: true);
-            createdFiles.add(file);
-            updates['theme_image_path'] = file.path;
-            continue;
-          }
-          final safeName = p.basename(oldPath).replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-          final name = 'restore_${stamp}_${index++}_$safeName';
-          final file = File(p.join(folder.path, name));
-          await file.writeAsBytes(bytes, flush: true);
-          createdFiles.add(file);
-          pathMap[oldPath] = file.path;
-        }
+      await store.applyStringMap(stringUpdates);
 
-        if (pathMap.isNotEmpty) {
-          final rawChecks = updates['checks_v1'] as String? ??
-              store.getString('checks_v1');
-          if (rawChecks != null && rawChecks.isNotEmpty) {
-            final list = jsonDecode(rawChecks);
-            if (list is List) {
+      // تنظیمات
+      for (final e in settings.entries) {
+        final k = e.key;
+        final v = e.value;
+        if (v is bool) {
+          await store.setBool(k, v);
+        } else if (v is int) {
+          await store.setInt(k, v);
+        } else if (v is num) {
+          await store.setInt(k, v.toInt());
+        } else if (v is String) {
+          await store.setString(k, v);
+        }
+      }
+
+      // تصاویر چک + تم
+      try {
+        final imgs = map['checkImages'];
+        if (imgs is Map) {
+          final dir = await getApplicationDocumentsDirectory();
+          final folder = Directory(p.join(dir.path, 'check_images'));
+          if (!await folder.exists()) await folder.create(recursive: true);
+          final pathMap = <String, String>{};
+          for (final e in imgs.entries) {
+            final oldPath = e.key.toString();
+            final b64 = e.value.toString();
+            if (oldPath.startsWith('__theme_bg__:')) {
+              final original = oldPath.substring('__theme_bg__:'.length);
+              final ext = p.extension(original);
+              final dest = p.join(dir.path, 'theme_bg$ext');
+              await File(dest).writeAsBytes(base64Decode(b64), flush: true);
+              await store.setString('theme_image_path', dest);
+              continue;
+            }
+            final name = p.basename(oldPath);
+            final dest = p.join(folder.path, name);
+            await File(dest).writeAsBytes(base64Decode(b64), flush: true);
+            pathMap[oldPath] = dest;
+          }
+          if (pathMap.isNotEmpty) {
+            final rawC = store.getString('checks_v1');
+            if (rawC != null && rawC.isNotEmpty) {
+              final list = jsonDecode(rawC) as List;
               for (var i = 0; i < list.length; i++) {
                 if (list[i] is! Map) continue;
-                final item = Map<String, dynamic>.from(list[i] as Map);
+                final m = Map<String, dynamic>.from(list[i] as Map);
                 for (final key in ['imagePath', 'imagePathBack']) {
-                  final old = item[key] as String?;
-                  if (old != null && pathMap.containsKey(old)) {
-                    item[key] = pathMap[old];
+                  final op = m[key] as String?;
+                  if (op != null && pathMap.containsKey(op)) {
+                    m[key] = pathMap[op];
                   }
                 }
-                list[i] = item;
+                list[i] = m;
               }
-              updates['checks_v1'] = jsonEncode(list);
+              await store.setString('checks_v1', jsonEncode(list));
             }
           }
         }
+      } catch (e) {
+        debugPrint('restore images: $e');
       }
 
-      await store.applyValueMap(updates);
-
+      // بارگذاری مجدد فروشگاه‌ها و زمان‌بندی اعلان‌ها
       try {
         await CheckStore.instance.load();
         await CheckStore.instance.rescheduleAll();
@@ -15447,17 +15549,14 @@ class FinancialDataPort {
       } catch (e) {
         debugPrint('reschedule calendar after restore: $e');
       }
+
       return 'ok';
     } catch (e) {
+      // rollback
       try {
         await store.restoreSnapshot(fullSnap, onlyKeys: safetyKeys);
       } catch (re) {
         debugPrint('rollback failed: $re');
-      }
-      for (final file in createdFiles) {
-        try {
-          if (await file.exists()) await file.delete();
-        } catch (_) {}
       }
       rethrow;
     }
@@ -15809,7 +15908,7 @@ class GuideSection {
 /// راهنمای داخل اپ — با هر قابلیت جدید بخش‌ها را به‌روز کن
 class AppGuide {
   static const String title = 'راهنمای حسابگر من';
-  static const String versionLabel = '۱.۰.۱۵';
+  static const String versionLabel = '۱.۰.۱۶';
 
   /// متن ساده برای سازگاری با کدهای قدیمی (در صورت ارجاع)
   static String get body =>
@@ -16787,7 +16886,7 @@ class SettingsScreen extends StatelessWidget {
                           for (final e in [
                             (0, 'ماشین‌حساب'),
                             (1, 'مالی'),
-                            (2, 'هزینه‌ها'),
+                            (2, 'درآمد و هزینه'),
                             (3, 'تقویم'),
                             (4, 'تنظیمات'),
                           ])
@@ -16853,9 +16952,7 @@ class SettingsScreen extends StatelessWidget {
                       try {
                         await Share.shareXFiles([XFile(file.path)],
                             subject: 'تراکنش‌های حسابگر من');
-                      } catch (_) {
-                        await Clipboard.setData(ClipboardData(text: csv));
-                      }
+                      } catch (_) {}
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                           content: Text('CSV ذخیره شد:\n${file.path}',
@@ -18644,7 +18741,7 @@ class OverviewData {
               final key = due.millisecondsSinceEpoch;
               loanOut[key] = (loanOut[key] ?? 0) + monthly;
               final diff = due.difference(today).inDays;
-              if (diff >= 0 && diff < 7) { loanSoonN++; loanSoonAmt += monthly; }
+              if (diff >= 0 && diff <= 7) { loanSoonN++; loanSoonAmt += monthly; }
             }
           }
         }
@@ -18663,7 +18760,7 @@ class OverviewData {
       } else {
         checkIn[key] = (checkIn[key] ?? 0) + c.amount;
       }
-      if (diff >= 0 && diff < 7) { checkSoonN++; checkSoonAmt += c.amount; }
+      if (diff >= 0 && diff <= 7) { checkSoonN++; checkSoonAmt += c.amount; }
     }
 
     final plannedOut = <int, double>{}; final plannedIn = <int, double>{};
@@ -18676,7 +18773,7 @@ class OverviewData {
     final windows = <({int days, double outflow, double inflow})>[];
     for (final days in [7, 30, 90]) {
       double out = 0, inn = 0;
-      for (var i = 0; i < days; i++) {
+      for (var i = 0; i <= days; i++) {
         final key = _day(today.add(Duration(days: i))).millisecondsSinceEpoch;
         out += (loanOut[key] ?? 0) + (checkOut[key] ?? 0) + (plannedOut[key] ?? 0);
         inn += (checkIn[key] ?? 0) + (plannedIn[key] ?? 0);
@@ -18787,7 +18884,6 @@ class _OverviewScreenState extends State<OverviewScreen> {
                   Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     const Text('برآورد جریان نقدی آینده', style: TextStyle(fontFamily: 'Vazirmatn', fontWeight: FontWeight.w800)),
                     Text('اقساط باز + چک باز + برنامه‌ریزی‌شده', style: TextStyle(fontFamily: 'Vazirmatn', fontSize: 11, color: scheme.onSurface.withValues(alpha: 0.45))),
-                    Text('اگر یک تعهد را هم‌زمان در چند بخش ثبت کرده باشید، ممکن است دوباره‌شماری شود.', style: TextStyle(fontFamily: 'Vazirmatn', fontSize: 10, color: scheme.onSurface.withValues(alpha: 0.5))),
                     const SizedBox(height: 8),
                     for (final c in s.cashflows)
                       Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(children: [
@@ -18860,7 +18956,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
         }));
       }
       for (final c in CheckStore.instance.items) {
-        if (!faContains('${c.personName} ${c.bankName ?? ''} ${c.checkNumber ?? ''} ${c.description ?? ''}', q)) continue;
+        if (!faContains('${c.personName} ${c.bankName ?? ''} ${c.checkNumber ?? ''} ${c.description ?? ''} ${c.history.map((h) => h.note ?? '').join(' ')}', q)) continue;
         hits.add((type: 'چک', title: c.personName.isEmpty ? 'چک' : c.personName, sub: '${_money(c.amount)} · ${c.statusLabel}', open: () {
           Navigator.pop(context);
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => CheckDetailPage(checkId: c.id)));
@@ -19115,7 +19211,7 @@ class _MainScaffoldState extends State<MainScaffold> {
                 BottomNavigationBarItem(
                   icon: Icon(Icons.receipt_long_outlined),
                   activeIcon: Icon(Icons.receipt_long),
-                  label: 'هزینه‌ها',
+                  label: 'درآمد و هزینه',
                 ),
                 BottomNavigationBarItem(
                   icon: Icon(Icons.calendar_month_outlined),

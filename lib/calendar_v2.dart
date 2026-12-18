@@ -1295,11 +1295,12 @@ class _CalendarScreenState extends State<CalendarScreen>
           padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
           child: Row(
             children: [
+              // RTL: راست صفحه = ماه قبل
               IconButton.filledTonal(
-                tooltip: 'ماه بعد',
+                tooltip: 'ماه قبل',
                 onPressed: () =>
-                    setState(() => _focused = _focused.addMonths(1)),
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                    setState(() => _focused = _focused.addMonths(-1)),
+                icon: const Icon(Icons.arrow_forward_ios_rounded, size: 18),
               ),
               Expanded(
                 child: Column(
@@ -1343,11 +1344,12 @@ class _CalendarScreenState extends State<CalendarScreen>
                   ],
                 ),
               ),
+              // RTL: چپ صفحه = ماه بعد
               IconButton.filledTonal(
-                tooltip: 'ماه قبل',
+                tooltip: 'ماه بعد',
                 onPressed: () =>
-                    setState(() => _focused = _focused.addMonths(-1)),
-                icon: const Icon(Icons.arrow_forward_ios_rounded, size: 18),
+                    setState(() => _focused = _focused.addMonths(1)),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
               ),
             ],
           ),

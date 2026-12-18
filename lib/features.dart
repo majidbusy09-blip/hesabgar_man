@@ -126,7 +126,9 @@ class CalcNum {
     final abs = value.abs();
 
     final nearest = value.roundToDouble();
-    if ((value - nearest).abs() < _intEps && abs < 1e15) {
+    if (nearest != 0 &&
+        (value - nearest).abs() < _intEps &&
+        abs < 1e15) {
       return groupDigits(nearest.toInt().toString());
     }
 
@@ -15136,6 +15138,7 @@ class FinancialDataPort {
   /// تنظیمات و شخصی‌سازی لازم برای بازسازی تجربه
   static const settingsKeys = [
     'calc_history_v1',
+    'home_tab_v1',
     'currency_unit_v1',
     'feedback_haptic',
     'feedback_sound',
@@ -15168,22 +15171,69 @@ class FinancialDataPort {
       throw FormatException('بخش data در پشتیبان پیدا نشد');
     }
     final fv = map['formatVersion'];
-    if (fv != null && fv is! int && fv is! num) {
+    if (fv != null && fv is! num) {
       throw FormatException('نسخه ساختار پشتیبان نامعتبر است');
+    }
+    if (fv is num && fv != fv.toInt()) {
+      throw FormatException('نسخه ساختار پشتیبان باید عدد صحیح باشد');
     }
     final version = fv is num ? fv.toInt() : 1;
     if (version < 1 || version > formatVersion) {
       throw FormatException(
           'نسخه پشتیبان ($version) پشتیبانی نمی‌شود؛ حداکثر پشتیبانی‌شده $formatVersion است');
     }
-    // هر کلید data باید قابل decode باشد
+
+    // فقط کلیدهای تنظیمات شناخته‌شده اجازهٔ ورود به ذخیره‌سازی را دارند.
+    final settings = map['settings'];
+    if (settings != null && settings is! Map) {
+      throw FormatException('ساختار تنظیمات پشتیبان نامعتبر است');
+    }
+    if (settings is Map) {
+      for (final key in settings.keys) {
+        if (key is! String || !settingsKeys.contains(key)) {
+          throw FormatException('کلید تنظیمات ناشناخته در پشتیبان');
+        }
+      }
+    }
+
+    // داده‌های فهرستی باید واقعاً آرایه باشند؛ تنظیمات تقویم در نسخه‌های
+    // مختلف هم به شکل Map و هم List ذخیره شده‌اند.
     for (final e in data.entries) {
-      final val = e.value;
-      if (val is String) {
+      if (e.key is! String) {
+        throw FormatException('کلید داده در پشتیبان نامعتبر است');
+      }
+      if (e.value is String) {
         try {
-          jsonDecode(val);
+          jsonDecode(e.value as String);
         } catch (_) {
-          // رشتهٔ ساده (تنظیمات) مجاز است
+          throw FormatException('دادهٔ کلید ${e.key} در پشتیبان خراب است');
+        }
+      }
+      if (e.key == 'cal_settings_v1') {
+        if (e.value is! Map && e.value is! List) {
+          throw FormatException('ساختار تنظیمات تقویم نامعتبر است');
+        }
+      } else if (dataKeys.contains(e.key) || calendarKeys.contains(e.key)) {
+        if (e.value is! List) {
+          throw FormatException('ساختار فهرست ${e.key} در پشتیبان نامعتبر است');
+        }
+      }
+    }
+
+    // قبل از هر عملیات بازیابی، تمام payloadهای تصویر را اعتبارسنجی کن.
+    final images = map['checkImages'];
+    if (images != null && images is! Map) {
+      throw FormatException('ساختار تصاویر پشتیبان نامعتبر است');
+    }
+    if (images is Map) {
+      for (final entry in images.entries) {
+        if (entry.key is! String || entry.value is! String) {
+          throw FormatException('اطلاعات تصویر در پشتیبان نامعتبر است');
+        }
+        try {
+          base64Decode(entry.value as String);
+        } catch (_) {
+          throw FormatException('دادهٔ تصویر در پشتیبان خراب است');
         }
       }
     }

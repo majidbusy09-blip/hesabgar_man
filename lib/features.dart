@@ -107,7 +107,9 @@ class CalcNum {
     if (value.isNaN || value.isInfinite) return '0';
     if (value == 0) return '0';
     final nearest = value.roundToDouble();
-    if ((value - nearest).abs() < _intEps && value.abs() < 1e15) {
+    if (nearest != 0 &&
+        (value - nearest).abs() < _intEps &&
+        value.abs() < 1e15) {
       return nearest.toInt().toString();
     }
     var s = value.toStringAsFixed(12);

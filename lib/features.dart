@@ -15202,19 +15202,20 @@ class FinancialDataPort {
       if (e.key is! String) {
         throw FormatException('کلید داده در پشتیبان نامعتبر است');
       }
-      if (e.value is String) {
+      dynamic value = e.value;
+      if (value is String) {
         try {
-          jsonDecode(e.value as String);
+          value = jsonDecode(value);
         } catch (_) {
           throw FormatException('دادهٔ کلید ${e.key} در پشتیبان خراب است');
         }
       }
       if (e.key == 'cal_settings_v1') {
-        if (e.value is! Map && e.value is! List) {
+        if (value is! Map && value is! List) {
           throw FormatException('ساختار تنظیمات تقویم نامعتبر است');
         }
       } else if (dataKeys.contains(e.key) || calendarKeys.contains(e.key)) {
-        if (e.value is! List) {
+        if (value is! List) {
           throw FormatException('ساختار فهرست ${e.key} در پشتیبان نامعتبر است');
         }
       }

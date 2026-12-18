@@ -3922,6 +3922,38 @@ class _LoanTabState extends State<_LoanTab> {
     return sum;
   }
 
+  /// تعداد اقساطی که تاریخ سررسیدشان گذشته و هنوز پرداخت نشده‌اند.
+  int get _overdueInstallmentCount {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    var count = 0;
+    for (final loan in _loans) {
+      for (var i = 0; i < loan.months; i++) {
+        if (loan.isPaid(i)) continue;
+        final due = loan.dueDateForIndex(i);
+        final dueDay = DateTime(due.year, due.month, due.day);
+        if (dueDay.isBefore(today)) count++;
+      }
+    }
+    return count;
+  }
+
+  /// مجموع مبلغ اقساط سررسیدگذشته و پرداخت‌نشده.
+  double get _overdueInstallmentAmount {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    var amount = 0.0;
+    for (final loan in _loans) {
+      for (var i = 0; i < loan.months; i++) {
+        if (loan.isPaid(i)) continue;
+        final due = loan.dueDateForIndex(i);
+        final dueDay = DateTime(due.year, due.month, due.day);
+        if (dueDay.isBefore(today)) amount += loan.monthlyPayment;
+      }
+    }
+    return amount;
+  }
+
   /// باقی‌مانده اقساط این ماه (هنوز پرداخت‌نشده)
   double get _thisMonthInstallmentsTotal {
     final jNow = Jalali.fromDateTime(DateTime.now());
@@ -16870,8 +16902,7 @@ class SettingsScreen extends StatelessWidget {
                       } catch (_) {}
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                          content: Text('CSV ذخیره شد:
-${file.path}',
+                          content: Text('CSV ذخیره شد:\n${file.path}',
                               style: const TextStyle(fontFamily: 'Vazirmatn')),
                         ));
                       }
@@ -18872,7 +18903,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
         }));
       }
       for (final c in CheckStore.instance.items) {
-        if (!faContains('${c.personName} ${c.bankName ?? ''} ${c.checkNumber ?? ''} ${c.note ?? ''}', q)) continue;
+        if (!faContains('${c.personName} ${c.bankName ?? ''} ${c.checkNumber ?? ''} ${c.description ?? ''} ${c.history.map((h) => h.note ?? '').join(' ')}', q)) continue;
         hits.add((type: 'چک', title: c.personName.isEmpty ? 'چک' : c.personName, sub: '${_money(c.amount)} · ${c.statusLabel}', open: () {
           Navigator.pop(context);
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => CheckDetailPage(checkId: c.id)));
